@@ -1,0 +1,41 @@
+(function(g){
+  'use strict';
+  const shapes={
+    '人':'M4 19v-2c0-5 11-5 11 0v2M3 21h13M6 7a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M16 4q5 2 0 6M17 13q4 0 4 5v1h-3',
+    '物':'M2.5 8h19v12h-19zM2.5 8l3-4h13l3 4M8 4L7 8v12M16 4l1 4v12M10 13h4M12 8v5M3 17h4m10 0h4',
+    '防':'M12 2q-4 3-9 3v6q1 7 9 11 8-4 9-11V5q-5 0-9-3zM12 6v12M8 10l4-2 4 2',
+    '气':'M3 21V4M4 5c6-7 11 5 17-1l-3 5 3 5c-6 6-10-6-17 1M1.5 21h4M3 2v.3',
+    chat:'M4 3.5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM6.5 8h11m-11 4H14',
+    book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9h4m-4 4h4m6-4h4m-4 4h4',
+    log:'M5 3h14v18H5zM3 7h4m-4 5h4m-4 5h4M10 8h6m-6 4h6m-6 4h3',
+    fork:'M12 22v-4c0-6-6-4-6-11M12 18c0-7 6-4 6-11M3.5 5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0M15.5 5a2.5 2.5 0 1 1 5 0 2.5 2.5 0 1 1-5 0',
+    save:'M4 3h16v18l-8-5-8 5zM8 7h8M8 11h5',
+    sliders:'M2 6h5m4 0h11M2 12h12m4 0h4M2 18h3m4 0h13M7 4h4v4H7zM14 10h4v4h-4zM5 16h4v4H5z',
+    help:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1',
+    compass:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M7 17l3-7 7-3-3 7zM10 10l4 4M12 1v2m0 18v2M1 12h2m18 0h2',
+    music:'M8 18V5l12-3v13M8 9l12-3M8 18a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 15a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
+    sound:'M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8M19 5q7 7 0 14',
+    mute:'M2 9h4l6-5v16l-6-5H2zM16 9l6 6m0-6-6 6',
+    full:'M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5',
+    shrink:'M8 3v5H3m13-5v5h5M3 16h5v5m8 0v-5h5',
+    medal:'M7 4H4l4 8M17 4h3l-4 8M8 3h8l-2 7h-4zM6.5 15.5a5.5 5.5 0 1 0 11 0 5.5 5.5 0 1 0-11 0M10 15l2 2 2-3',
+    trust:'M3 6l4-2 4 3h3l4-2 4 5-3 3-3 5-2 2h-3L4 13 2 9zM4 13l4-5m11 5-4-4M9 12l3-3 5 5M6 14l3 3',
+    left:'M21 12H3m7-7-7 7 7 7',right:'M3 12h18m-7-7 7 7-7 7',chev:'M9 5l7 7-7 7',down:'M5 8l7 7 7-7',
+    close:'M5 5l14 14M5 19L19 5',menu:'M3 5h18M3 12h18M3 19h18',
+    stamp:'M3 20v-3q0-3 5-3c3 0 1-4 0-7a4 4 0 0 1 8 0c-1 3-3 7 0 7q5 0 5 3v3zM8 17h8',
+    inbox:'M2 14l4-10h12l4 10v6H2zM2 13h6l2 3h4l2-3h6',
+    boat:'M3 14l3 5 11-1 5-6-19 2zM6 12V8h7v5M9 8V3h3v5m4 4V5l4 5h-4M1 21q3 2 6 0t6 0 6 0h4',
+    upload:'M12 16V2m-5 5 5-5 5 5M3 14v6h18v-6',download:'M12 2v14m-5-5 5 5 5-5M3 14v6h18v-6',
+    check:'M3 12l6 6L21 5',home:'M3 10l9-7 9 7-2 1v9H5v-9zM10 20v-6h4v6',
+    view:'M2 5h20v14H2zM2 17l6-7 5 5 3-3 6 6M17 9a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+    clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 6v6l4 2',
+    lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+    turn:'M9 4L3 10l6 6M3 10h11a6 5 0 1 1 0 10h-2',mark:'M12 2l6 10-6 10-6-10zM3 12h18',
+    search:'M2.5 10a7.5 7.5 0 1 0 15 0 7.5 7.5 0 0 0-15 0M16 16l6 6',
+    tag:'M3 3l9 .5L22 14l-8 8L3.5 12zM9 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0',
+    exit:'M6 4h12v16H6M10 12H2l4-4M2 12l4 4',
+    external:'M14 3h7v7M21 3L11 13M10 5H4v15h15v-6',
+    note:'M12 22v-1q0-5 5-10l4-5q-7 0-13 7l-1 5zM4 20h5m1-3L18 9'
+  };
+  g.engrave=(id,size=20)=>`<svg class="ico" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"><path d="${shapes[id]||shapes.mark}"/></svg>`;
+})(globalThis);

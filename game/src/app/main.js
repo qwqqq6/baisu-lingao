@@ -109,7 +109,7 @@ function exportSave() {
     const blob = new Blob([data], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `lingqi-save-第${game.day}天.json`;
+    a.download = "临高启明-经典版存档.json";
     a.click();
     URL.revokeObjectURL(a.href);
     ui.toast("存档已导出");
@@ -145,13 +145,13 @@ function toggleDebug() {
 function debugAction(kind) {
   if (kind === "skip5") {
     game.debugSkipDays(5);
-    ui.toast("时间快进 5 天");
+    ui.toast("日子往前赶了几天");
   } else if (kind === "legitimacy") {
     game.debugBumpLegitimacy();
-    ui.toast("合法性 -20");
+    ui.toast("合法性下降");
   } else {
     game.debugBump(kind);
-    ui.toast("压力 +20");
+    ui.toast("压力上升");
   }
   if (game.currentCard) ui.renderMain(game, handlers());
 }
@@ -214,8 +214,8 @@ async function boot() {
   } catch (err) {
     console.error(err);
     ui.showError(
-      `无法加载内容包：${err.message}。若直接以 file:// 打开本页，浏览器会拦截 JSON 请求。`,
-      "请在 game 目录运行：python serve.py 8080，然后访问 http://localhost:8080"
+      "无法加载内容包。若直接以 file:// 打开本页，浏览器会拦截 JSON 请求。",
+      "请在 game 目录用本地网页服务打开经典版。"
     );
     return;
   }

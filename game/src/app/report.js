@@ -75,7 +75,7 @@ export function buildReport({ day, state, forces }) {
     pool: "core",
     series: "politics.council",
     type: "report",
-    title: `阶段报告（第 ${day} 日）`,
+    title: "阶段报告",
     source: { kind: "force", id: "council", name: "执委会秘书处" },
     tags: ["报告"],
     requires: [],

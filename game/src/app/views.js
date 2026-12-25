@@ -6,7 +6,7 @@
  * @module app/views
  */
 
-import { h, avatarElForName } from "./dom.js";
+import { h, avatarElForName, reading } from "./dom.js";
 import { TYPE_LABELS, PILLAR_LABELS } from "./labels.js";
 import { attachSwipe, flyOut } from "./swipe.js";
 
@@ -78,7 +78,7 @@ export function renderMain(game, handlers) {
       ),
       h("div", { class: "reign-fall", id: "fall-slot" }),
       h("div", { class: "reign-footer" },
-        `第 ${game.day} 天 · ${game.season}季 · ${ruler ? ruler.name : "权位空悬"}在位`
+        `${game.season}季 · ${ruler ? ruler.name : "权位空悬"}在位`
       ),
       h("button", {
         class: "fab fab-ability",
@@ -93,7 +93,7 @@ export function renderMain(game, handlers) {
   renderCard(game, handlers);
 }
 
-/** 宝座行：金线图标 + 进度细条（四柱为公开指标），危险泛红；调试模式附数字。 */
+/** 宝座行：金线图标 + 进度细条（四柱为公开指标），危险泛红；调试模式附高低。 */
 function renderMeters(game) {
   return h("div", { class: "meters", id: "meters" },
     Object.entries(PILLAR_LABELS).map(([key, label]) => {
@@ -104,8 +104,8 @@ function renderMeters(game) {
       return h("div", { class: `meter ${danger ? "danger" : ""}`, dataset: { key }, title: label },
         icon,
         h("div", { class: "meter-track" },
-          h("div", { class: `meter-fill ${danger ? "danger" : ""}`, style: `width:${value}%` })),
-        game.debug ? h("span", { class: "meter-value" }, String(value)) : null
+          h("div", { class: `meter-fill ${danger ? "danger" : ""}`, style: `width:${value<=0?0:value>=100?100:Math.max(8,Math.min(92,Math.round(value/10)*10))}%` })),
+        game.debug ? h("span", { class: "meter-value" }, reading(value)) : null
       );
     })
   );
@@ -115,7 +115,7 @@ function renderMeters(game) {
 function renderDebugStrip(game, handlers) {
   if (!game.debug) return null;
   const bar = (label, id) =>
-    h("span", { class: "dbg-item" }, `${label} ${game.state.get(id)}`);
+    h("span", { class: "dbg-item" }, `${label} ${reading(game.state.get(id))}`);
   const action = (label, kind) =>
     h("button", { class: "btn tiny", onclick: () => handlers.onDebugAction(kind) }, label);
   return h("div", { class: "debug-strip" },
@@ -127,10 +127,10 @@ function renderDebugStrip(game, handlers) {
     h("span", { class: "dbg-item forces" },
       game.forces.definitions
         .filter((d) => game.forces.isUnlocked(d.id))
-        .map((d) => `${d.name.slice(0, 2)}${game.forces.metric(d.id, "influence")}/${game.forces.metric(d.id, "satisfaction")}/${game.forces.metric(d.id, "hostility")}`)
+        .map((d) => `${d.name} 势力${reading(game.forces.metric(d.id, "influence"))} 满意${reading(game.forces.metric(d.id, "satisfaction"))} 敌意${reading(game.forces.metric(d.id, "hostility"))}`)
         .join(" ")),
-    action("跳5天", "skip5"), action("压+20", "personal"),
-    action("惕+20", "faction"), action("暴+20", "violence"), action("威-20", "legitimacy")
+    action("快进", "skip5"), action("压力↑", "personal"),
+    action("警惕↑", "faction"), action("暴力↑", "violence"), action("威望↓", "legitimacy")
   );
 }
 
@@ -206,7 +206,7 @@ function firstSpeaker(game, card) {
   return { name, avatar: avatarElForName(game, name) };
 }
 
-/** 配置两侧斜向批复文字：文案、点击批复、调试 tooltip。 */
+/** 配置两侧斜向批复文字：文案、点击批复、方向提示。 */
 function setChoices(choiceLeft, choiceRight, left, right, choose, game) {
   if (!choiceLeft || !choiceRight) return;
   for (const [el, opt, side] of [[choiceLeft, left, "left"], [choiceRight, right, "right"]]) {
@@ -218,8 +218,7 @@ function setChoices(choiceLeft, choiceRight, left, right, choose, game) {
     }
     el.classList.remove("inactive");
     el.append(h("span", { class: "choice-text" }, opt.label));
-    if (game && game.debug && opt.effects) el.title = JSON.stringify(opt.effects);
-    else el.title = side === "left" ? "向左滑动批复" : "向右滑动批复";
+    el.title = side === "left" ? "向左滑动批复" : "向右滑动批复";
     el.onclick = () => choose(side);
   }
 }
@@ -296,7 +295,7 @@ function toggleMenu(game, handlers) {
       h("ul", { class: "menu-log" },
         game.log.slice(0, LOG_ROWS).map((entry) =>
           h("li", { class: `log-item log-${entry.kind}` },
-            h("span", { class: "log-day" }, `第${entry.day}天`),
+            h("span", { class: "log-day" }, "◆"),
             h("span", {}, entry.text)
           )
         )

@@ -1,0 +1,478 @@
+{
+  "anchor": [
+    "ship",
+    "pier"
+  ],
+  "armbands": [
+    "identity",
+    "coat"
+  ],
+  "assembly": [
+    "stands",
+    "session",
+    "lecture",
+    "flag",
+    "dispatch"
+  ],
+  "beach": [
+    "landing",
+    "pier"
+  ],
+  "bench": [
+    "dispatch",
+    "gear"
+  ],
+  "blimpsketch": [
+    "blimpdawn"
+  ],
+  "book": [
+    "dispatch",
+    "letter",
+    "contract"
+  ],
+  "bottle": [
+    "wine",
+    "china"
+  ],
+  "bowl": [
+    "stove",
+    "ladle",
+    "pail"
+  ],
+  "brick": [
+    "bench",
+    "poles",
+    "road"
+  ],
+  "camcorder": [
+    "film",
+    "lens",
+    "reels"
+  ],
+  "camp": [
+    "tent",
+    "road",
+    "bed"
+  ],
+  "canopy": [
+    "beach",
+    "meadow",
+    "field"
+  ],
+  "canton": [
+    "southgate",
+    "street"
+  ],
+  "cap": [
+    "coat",
+    "packing"
+  ],
+  "case": [
+    "packing",
+    "coat",
+    "gear"
+  ],
+  "chase": [
+    "pigs",
+    "field"
+  ],
+  "chimes": [
+    "loud",
+    "school"
+  ],
+  "china": [
+    "tea",
+    "wine"
+  ],
+  "coat": [
+    "cap",
+    "packing",
+    "case"
+  ],
+  "coin": [
+    "change",
+    "reckon"
+  ],
+  "contract": [
+    "letter",
+    "book",
+    "dispatch"
+  ],
+  "county": [
+    "yamen",
+    "letter"
+  ],
+  "crowded": [
+    "ship",
+    "case"
+  ],
+  "crystal": [
+    "glass",
+    "china"
+  ],
+  "dam": [
+    "river",
+    "brick"
+  ],
+  "dispatch": [
+    "book"
+  ],
+  "drill": [
+    "salute",
+    "march"
+  ],
+  "dusk": [
+    "ship",
+    "pier"
+  ],
+  "feast": [
+    "tea",
+    "china"
+  ],
+  "field": [
+    "meadow",
+    "grain",
+    "poles"
+  ],
+  "film": [
+    "reels",
+    "screen",
+    "camcorder"
+  ],
+  "flag": [
+    "salute",
+    "drill"
+  ],
+  "forge": [
+    "smith",
+    "bench",
+    "gear"
+  ],
+  "gate": [
+    "dusk",
+    "ship"
+  ],
+  "gear": [
+    "bench",
+    "smith",
+    "forge"
+  ],
+  "grain": [
+    "rice",
+    "field",
+    "sickle"
+  ],
+  "hall": [
+    "assembly",
+    "session",
+    "lecture"
+  ],
+  "health": [
+    "med",
+    "tent"
+  ],
+  "icecream": [
+    "tea",
+    "bowl"
+  ],
+  "identity": [
+    "armbands",
+    "contract"
+  ],
+  "ingots": [
+    "change",
+    "coin"
+  ],
+  "inkline": [
+    "bench"
+  ],
+  "junk": [
+    "harbour",
+    "anchor",
+    "ship"
+  ],
+  "ladle": [
+    "bowl",
+    "stove",
+    "broth"
+  ],
+  "lamp": [
+    "lantern",
+    "nightshift",
+    "dusk"
+  ],
+  "lampcheck": [
+    "med",
+    "health"
+  ],
+  "lantern": [
+    "lamp",
+    "dusk"
+  ],
+  "lecture": [
+    "session",
+    "dispatch"
+  ],
+  "letter": [
+    "contract",
+    "dispatch",
+    "book"
+  ],
+  "loud": [
+    "megaphone",
+    "radio"
+  ],
+  "macao": [
+    "harbour",
+    "visitors"
+  ],
+  "mail": [
+    "coat",
+    "gear",
+    "bench"
+  ],
+  "map": [
+    "survey",
+    "dispatch",
+    "letter"
+  ],
+  "march": [
+    "drill",
+    "flag"
+  ],
+  "meadow": [
+    "field",
+    "road"
+  ],
+  "med": [
+    "health",
+    "tent"
+  ],
+  "megaphone": [
+    "loud"
+  ],
+  "nightshift": [
+    "lampcheck",
+    "lantern"
+  ],
+  "packing": [
+    "case",
+    "coat"
+  ],
+  "pail": [
+    "poles",
+    "field"
+  ],
+  "pearls": [
+    "change",
+    "glass"
+  ],
+  "phone": [
+    "telephone",
+    "radio"
+  ],
+  "pier": [
+    "pontoon",
+    "landing"
+  ],
+  "pigs": [
+    "chase",
+    "meadow"
+  ],
+  "points": [
+    "ticket",
+    "workcard",
+    "voucher"
+  ],
+  "radio": [
+    "loud",
+    "telephone",
+    "phone"
+  ],
+  "recess": [
+    "school",
+    "lecture"
+  ],
+  "reckon": [
+    "book",
+    "contract"
+  ],
+  "reels": [
+    "screening",
+    "film"
+  ],
+  "rice": [
+    "grain",
+    "bowl",
+    "workcard"
+  ],
+  "river": [
+    "ferry",
+    "poles"
+  ],
+  "road": [
+    "poles",
+    "village",
+    "field"
+  ],
+  "salute": [
+    "drill",
+    "march"
+  ],
+  "scale": [
+    "reckon",
+    "weigh"
+  ],
+  "school": [
+    "lecture",
+    "book",
+    "inkline"
+  ],
+  "scope": [
+    "watch",
+    "lens",
+    "map"
+  ],
+  "screen": [
+    "film",
+    "screening",
+    "reels"
+  ],
+  "screening": [
+    "screen",
+    "reels"
+  ],
+  "session": [
+    "lecture",
+    "assembly",
+    "book",
+    "dispatch"
+  ],
+  "sheep": [
+    "field",
+    "meadow",
+    "loud"
+  ],
+  "ship": [
+    "anchor",
+    "harbour",
+    "pier"
+  ],
+  "sickle": [
+    "grain",
+    "field"
+  ],
+  "slipway": [
+    "yard",
+    "anchor"
+  ],
+  "smith": [
+    "forge",
+    "bench"
+  ],
+  "smoke": [
+    "flag",
+    "scope",
+    "rain"
+  ],
+  "socks": [
+    "coat",
+    "bed"
+  ],
+  "stall": [
+    "street",
+    "scale",
+    "tea"
+  ],
+  "stands": [
+    "assembly",
+    "hall",
+    "flag"
+  ],
+  "stove": [
+    "broth",
+    "bowl"
+  ],
+  "street": [
+    "stall",
+    "village",
+    "road"
+  ],
+  "survey": [
+    "map",
+    "bench"
+  ],
+  "tea": [
+    "china",
+    "feast",
+    "bowl"
+  ],
+  "telephone": [
+    "radio",
+    "dispatch"
+  ],
+  "tent": [
+    "camp",
+    "bed",
+    "pail"
+  ],
+  "ticket": [
+    "points",
+    "voucher"
+  ],
+  "tractor": [
+    "drill",
+    "field",
+    "march"
+  ],
+  "vanity": [
+    "glass",
+    "crystal"
+  ],
+  "village": [
+    "road",
+    "field"
+  ],
+  "visitor": [
+    "visitors",
+    "macao",
+    "street"
+  ],
+  "visitors": [
+    "hall",
+    "tea",
+    "lecture"
+  ],
+  "voucher": [
+    "points",
+    "ticket"
+  ],
+  "weigh": [
+    "packing",
+    "scale"
+  ],
+  "wet": [
+    "saltglasses",
+    "anchor"
+  ],
+  "wine": [
+    "bottle",
+    "china",
+    "feast"
+  ],
+  "workcard": [
+    "ticket",
+    "points",
+    "book"
+  ],
+  "yamen": [
+    "county",
+    "contract",
+    "book"
+  ],
+  "yard": [
+    "slipway",
+    "bench",
+    "forge"
+  ]
+}

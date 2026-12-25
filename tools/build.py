@@ -4,6 +4,7 @@
 import argparse
 import datetime
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "game")
 TEXT_EXT = {".html", ".js", ".mjs", ".css", ".json"}
 SKIP_DIRS = {"tests", "node_modules", "__pycache__"}
-SKIP_FILES = {"serve.py", "package.json"}
+SKIP_FILES = {"serve.py", "package.json", ".DS_Store", "test-route.html", "test-screen.html", "offline-test.html"}
+ASSET_VERSION = re.compile(r'\?v=\d+(?:\.\d+)*(?=["\'&])')
+
+
+# 经典版的入口版本不能自动传给下层 ES 模块，发版时给相对导入加同一标记。
+MODULE_IMPORT = re.compile(r"""(?m)^((?:import|export)\s+[^;\n]*?(?:from\s+)?["']\.{1,2}/[^"'?\n]+\.js)(?=["'])""")
 
 
 def git_short_sha():
@@ -30,6 +36,11 @@ def main():
 
     version = args.version or git_short_sha()
     out_dir = os.path.join(ROOT, args.out)
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', version):
+        parser.error('版本号请用字母、数字、点、下划线或短横线')
+    absolute = os.path.realpath(out_dir)
+    if os.path.commonpath([absolute, SRC]) in (absolute, SRC):
+        parser.error('请将产物写在 game 目录以外，勿覆盖源码')
     if os.path.exists(out_dir):
         shutil.rmtree(out_dir)
 
@@ -50,8 +61,11 @@ def main():
             if ext in TEXT_EXT:
                 with open(src_file, encoding="utf-8") as f:
                     text = f.read()
-                replaced += text.count("?v=1")
-                text = text.replace("?v=1", f"?v={version}")
+                text, amount = ASSET_VERSION.subn(f"?v={version}", text)
+                replaced += amount
+                if rel.startswith("src" + os.sep) and ext == ".js":
+                    text, amount = MODULE_IMPORT.subn(lambda m: m[1] + "?v=" + version, text)
+                    replaced += amount
                 with open(dst_file, "w", encoding="utf-8", newline="\n") as f:
                     f.write(text)
             else:

@@ -1,5 +1,19 @@
 # AGENTS.md
 
+## 新编第一卷与经典版
+
+默认入口为新编第一卷《启航》1.1.2。新编的正文、支线、出处与回信见 [全卷方案](docs/新编/全卷方案.md) 和 [写卡格式](docs/新编/写卡格式.md)。修改文案先读 [文风指南](docs/文风指南.md) 与相应的幕稿。浏览器只读编好的静态卡包，改源稿后用 `python3 -B tools/sail_book.py` 生成。牌序、角色和结局编号关系到已发出的存档。改动前先检查旧档兼容性。
+
+```sh
+python3 -B tools/sail_book.py --check
+node --test game/sail/tests/*.cjs
+node tools/sail_reach.cjs
+```
+
+下面保留经典版的原有规则。经典入口为 `game/classic.html`，使用独立的状态、内容包与存档。原有的继任、反复抽牌、Mod 和经典分支审计仅适用于经典版。两套版本的入口和测试见 [README](README.md)。
+
+## 经典版
+
 《临高启明》同人卡牌决策游戏（人物执政/势力继任版）。项目工作语言是中文：文档、代码注释、卡牌文本均用中文。
 
 ## 项目结构
@@ -8,7 +22,7 @@
   - `重做规划_人物与势力继任_v0.2.md` — 总体玩法与数据结构规划：人物执政/继任、隐藏势力、卡池分层（池/系列/变体）、状态库、Mod 支持、卡牌编号规则
   - `状态管理类说明.md` — StateManager 设计：状态定义、变更操作、条件判断、计时器、存档快照
   - `文风指南.md` — 卡面文案硬规格（基于原著一至三卷 210 万字用词统计）：称谓决定表、五层腔调、词汇替换表、句式禁则。**改任何卡牌文案前必读**。
-- `game/index.html` + `game/css/` — 游戏页面与纸墨风样式
+- `game/classic.html` + `game/css/` — 游戏页面与纸墨风样式
 - `game/content/` — JSON 内容包（官方内容与未来 Mod 同构）：`states/`、`forces/`、`series/`、`characters/`、`cards/`
 - `game/src/engine/` — 纯逻辑引擎（ES Module，JS + JSDoc）：`state.js`（StateManager+条件+加权随机）、`forces.js`、`character.js`（数据驱动继任）、`draw.js`（系列加权抽卡/变体）、`effects.js`（效果结算+崩局判定）、`save.js`、`content.js`（内容包加载器）
 - `game/src/app/` — 流程控制与界面：`game.js`（回合循环/倒台继任/崩局/存档）、`ui.js`（中文 UI）、`main.js`（入口编排，暴露 `window.__game` 调试句柄）

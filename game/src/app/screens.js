@@ -136,9 +136,7 @@ export function renderGameOver(game) {
       h("h1", {}, title),
       h("p", { class: "gameover-text" }, text),
       h("div", { class: "gameover-stats" },
-        h("div", {}, `坚持天数：第 ${game.day} 天`),
-        h("div", {}, `历任执政者：${rulerNames}`),
-        h("div", {}, `最终四柱：民望 ${game.state.get("core.pillar.people")} / 生计 ${game.state.get("core.pillar.livelihood")} / 军务 ${game.state.get("core.pillar.military")} / 元老院 ${game.state.get("core.pillar.council")}`)
+        h("div", {}, `历任执政者　${rulerNames}`)
       ),
       h("button", { class: "btn", onclick: () => location.reload() }, buttonLabel)
     )

@@ -5,6 +5,21 @@
  * @module app/dom
  */
 
+/** 兼容旧内容包、旧调试存档里的加减分口径。只处理可见文字。 */
+export function displayText(raw) {
+  return String(raw)
+    .replace(/（第\s*\d+\s*日）/gu, "")
+    .replace(/[+＋]\s*\p{Nd}+(?:\.\p{Nd}+)?/gu, "↑")
+    .replace(/[-−－]\s*\p{Nd}+(?:\.\p{Nd}+)?/gu, "↓")
+    .replace(/\p{Nd}+(?:\.\p{Nd}+)?[%％]?/gu, "…");
+}
+
+/** 调试视图也只报大概的高低。 */
+export function reading(value) {
+  return value <= 0 ? "已尽" : value <= 20 ? "低微" : value < 40 ? "偏低"
+    : value <= 60 ? "适中" : value < 80 ? "偏高" : value < 100 ? "很高" : "已满";
+}
+
 /**
  * 声明式建元素。
  * attrs 约定：class / dataset / disabled / checked 走属性；
@@ -25,12 +40,12 @@ export function h(tag, attrs = {}, ...children) {
     else if (key.startsWith("on") && typeof value === "function") {
       el.addEventListener(key.slice(2).toLowerCase(), value);
     } else if (value !== undefined && value !== null) {
-      el.setAttribute(key, String(value));
+      el.setAttribute(key, ["title", "alt", "aria-label"].includes(key) ? displayText(value) : String(value));
     }
   }
   for (const child of children.flat()) {
     if (child === null || child === undefined || child === false) continue;
-    el.append(child.nodeType ? child : document.createTextNode(String(child)));
+    el.append(child.nodeType ? child : document.createTextNode(displayText(child)));
   }
   return el;
 }

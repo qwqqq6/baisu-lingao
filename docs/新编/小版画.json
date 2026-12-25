@@ -1,0 +1,8 @@
+[
+ ["q1",0.5,0.5,{"lampcheck":"A045b","socks":"A045c A045d","lens":"A045e A047d","desktop":"A045f B030a"}],
+ ["q2",0.5,0.5,{"meadow":"A045g","telephone":"A046g B147f","crowded":"A047a","yacht":"A047k"}],
+ ["q3",0.5,0.5,{"ladle":"B001c","landing":"B001f","county":"B012e","health":"B008d"}],
+ ["q4",0.5,0.5,{"canopy":"B005f","poles":"B030e","grain":"B043b B050c","smith":"B103c"}],
+ ["q5",0.5,0.5,{"watch":"B086a B132b","screening":"B088e","recess":"B043g B048c","rough":"B133c"}],
+ ["q6",0.5,0.5,{"bottle":"B150e","bargain":"B157c","stands":"B181d","session":"B183k"}]
+]
