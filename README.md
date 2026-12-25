@@ -45,11 +45,10 @@ python3 -B tools/sail_pack.py --html dist/启航.html
 
 ```sh
 python3 -B tools/sail_book.py --check
-node --test game/sail/tests/*.cjs
+node --test game/tests/node/
 node tools/sail_reach.cjs
 node tools/sail_samples.cjs dist/试读书签
 python3 -B tools/validate_content.py
-node --test game/tests/node/engine.test.mjs
 ```
 
 ## 署名与许可

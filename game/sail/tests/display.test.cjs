@@ -123,3 +123,13 @@ test('全卷所有卡面、两种批复、回话、笺注和原章索引都没�
   assert.match(open('about'),/席亚洲落水见《新世界》“港口建设（三）”/u);
   assert.match(open('act:9'),/四百料广船/u);
 });
+
+test('经典版按姓名复用小像，无名说话人不请求缺失文件',async()=>{
+  const {portraitSrc}=await import('../../src/app/dom.js');
+  for(const [name,file] of Object.entries(B.portraits)){
+    assert.equal(portraitSrc(null,name),'./sail/assets/prints/'+file+'.webp');
+  }
+  for(const p of B.people)assert.ok(portraitSrc(p.id,p.name).endsWith('.webp'));
+  assert.equal(portraitSrc(null,'值班秘书'),null);
+  assert.equal(portraitSrc('custom','自定人物'),'./assets/portraits/custom.png');
+});
