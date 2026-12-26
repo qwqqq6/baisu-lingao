@@ -85,7 +85,7 @@ function copy(s) {
   assert(s.phase === 'play' && s.history.length === s.actStart && !s.checkpoint);
   const clone = {...s};
   for (const key of ['history','events','summary','actions']) clone[key] = s[key].slice();
-  for (const key of ['reserve','trust','contacts','picks']) clone[key] = {...s[key]};
+  for (const key of ['reserve','trust','contacts','picks','greeted']) clone[key] = {...s[key]};
   clone.contactLog = Object.fromEntries(Object.entries(s.contactLog).map(([k, v]) => [k, v.slice()]));
   return clone;
 }

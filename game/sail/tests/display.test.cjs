@@ -66,10 +66,10 @@ test('球场支线的得失、落笔前、回音与后续只给方向和分寸',
   const h=state.history.at(-1);
   assert.equal(h.id,'S02j');
   const summary=open('decision:S02j');
-  assert.match(summary,/请你来断这一场/u);
+  assert.match(summary,/今天谁收盐耙/u);
   assert.match(summary,/物资↓+士气↑+临高乡里↑+军事与警备↓+/u);
   assert.match(summary,/落笔前\s+人手 · \S+\s+物资 · \S+\s+戒备 · \S+\s+士气 · \S+/u);
-  assert.match(open('result:S02j'),/出界！/u);
+  assert.match(open('result:S02j'),/替他收耙的两个带头叫好/u);
   for(const key of ['menu','goal','contacts','group:乡','group:军','duty','diary','threads','thread:S02','reports','album','glossary','notes:1','catalog','act:9','picture:S02j','current','versus','help','about','options','soundtrack','slots','endings','new','home','continue']) open(key);
 });
 test('每一幕的结算、当值、批复和读屏名称都不报数',()=>{
@@ -102,7 +102,7 @@ test('用尽、满溢、别传、岔史和回航结局的正文、成因与重�
     const sheet=open('continue');
     if(id==='E08c'){
       assert.match(sheet,/物资用尽/u);
-      assert.match(sheet,/铁打的百仞城/u);
+      assert.match(sheet,/拿铁付脚钱/u);
       assert.match(sheet,/手里再没有东西可拨/u);
     }
     if(id==='return'){
@@ -183,4 +183,131 @@ test('幕间四种交接、人物、差事、求援和支线的文字都经过�
     if(c.job)for(const t of [c.job.name,c.job.reply])paragraph(t,c.id);
   }
   for(const e of Object.values(E.endings))paragraph(e.body,e.title);
+});
+
+test('翻图之前不收录下一张牌，翻过后可以从沿途图记、往来和纪事回看',()=>{
+  const seen=new Set(),friends=new Set();
+  store.prefs.scenes=true;
+  const commands=start('wunanhai');
+  for(const cmd of commands){
+    const c=E.at(state);
+    const v=E.scene(state);
+    if(v&&['L','R'].includes(cmd)){
+      const sheet=open('continue'),p=B.passages[v.point];
+      assert(sheet.includes(p.place)&&sheet.includes(p.title)&&sheet.includes(p.body)&&sheet.includes(p.button));
+      assert(!sheet.includes(c.body));
+      assert(!open('album').includes(c.title),c.id);
+      assert(!open('menu').includes('比较两案'));
+      if(c.id==='A046g')assert(!open('glossary').includes('时袅仁'));
+      const index=open('scenes');
+      assert(index.includes(p.title));
+      assert(open('landscape:'+c.id).includes(p.body));
+      for(const k of v.first){
+        const note=B.meetings[k].body;
+        assert(!friends.has(k));friends.add(k);
+        assert(sheet.includes(B.groups[k].name));
+        const grp=open('group:'+k);
+        assert(grp.includes(note)&&grp.includes('重看初见'),k);
+        assert(open('landscape:'+c.id).includes(note));
+      }
+      assert(!seen.has(v.point));seen.add(v.point);
+      const n=state.history.length;
+      open('continue');
+      const card=open('turnpage');
+      assert.equal(state.history.length,n);
+      assert(card.includes(c.body),c.id);
+      assert(open('album').includes(c.title));
+      if(c.id==='A046g')assert(open('glossary').includes('时袅仁'));
+      open('continue');
+    }
+    E.execute(state,cmd);
+    if(v&&['L','R'].includes(cmd)){
+      assert(open('decision:'+c.id).includes('重看过场'));
+      open('continue');
+    }
+  }
+  assert.equal(seen.size,66);
+  assert.equal(friends.size,12);
+  assert.equal(state.ending,'home');
+  assert.equal((open('scenes').match(/第[一二三四五六七八九十]+幕/gu)||[]).length,66);
+});
+test('关掉大图直接出牌，经过仍可重看，过场和各方短笺不带数码',()=>{
+  const commands=start('maqianzhu');
+  store.prefs.scenes=false;
+  try{
+    assert(open('continue').includes(E.at(state).body));
+    E.execute(state,commands[0]);
+    assert(open('scenes').includes(B.passages['@01'].title));
+    for(const [id,p] of Object.entries(B.passages))check([p.title,p.body,p.place,p.button].join(' '),id);
+    for(const [k,p] of Object.entries(B.meetings))check(p.title+p.body,k);
+    for(const a of B.acts)for(const h of a.handoff||[])check(h.low+h.high,a.name);
+  }finally{store.prefs.scenes=true}
+});
+test('别传先交代刚才的回话，继续后不再倒叙，结局簿也有接回本幕的入口',()=>{
+  let count=0;
+  for(const [id,d] of Object.entries(forks)){
+    const e=E.endings[id];
+    if(e?.kind!=='aside')continue;
+    const cmds=start(d.leader,d.mode).slice(0,d.cut).concat(steps(d.rest));
+    for(const cmd of cmds)E.execute(state,cmd);
+    store.remember(state);
+    const h=state.history.at(-1),text=E.source(h.id).options[h.side==='L'?0:1].note;
+    const n=state.history.length,sign={...state.reserve};
+    const sheet=open('continue');
+    for(const words of [sheet,get('reader').textContent]){
+      assert(words.includes(text)&&words.includes(e.body)&&words.indexOf(text)<words.indexOf(e.body),id);
+    }
+    assert(sheet.includes('继续本幕'));
+    assert(open('ending:'+id).includes('继续本幕'));
+    const next=open('carryon');
+    assert.equal(state.history.length,n);
+    assert.deepEqual(state.reserve,sign);
+    assert.equal(state.ending,null);
+    assert.equal(state.phase,'play');
+    assert(!next.includes(text),id);
+    assert(next.includes('回看别传')&&next.includes(e.title));
+    count++;
+  }
+  assert.equal(count,15);
+});
+test('由熟识到通商，往来末笔显示办完以后的态度，旧记录不改，物资有单独说法',()=>{
+  const seen=new Set();
+  for(const cmd of start('wunanhai')){
+    const c=E.at(state);
+    if(state.match&&/^(B052[de]|B113[cd])$/u.test(c.id)){
+      open('continue');
+      const panel=open('current');
+      if(state.match.key==='物')assert(panel.includes('余量')&&!panel.includes('当时的交情'));
+      else assert(panel.includes('向导')&&!panel.includes('尚未通商'));
+      seen.add(state.match.key);
+    }
+    E.execute(state,cmd);
+    if(!c||!['L','R'].includes(cmd))continue;
+    if(c.id==='B038a')assert.doesNotMatch(open('group:黎'),/带咱们去见峒主|请黎峒帮忙/u);
+    for(const k of '乡县黎'){
+      const gate=B.groups[k].firstHelp;
+      if(gate.after!==c.id)continue;
+      seen.add(k+'往来');
+      const t=open('group:'+k);
+      const last=t.slice(t.lastIndexOf(c.title));
+      assert(last.includes(c.title));
+      assert(!last.includes(gate.label),last);
+      assert(last.includes(SailReadings.create(B).word(k,state.trust[k])),last);
+      assert(t.includes(gate.label),k+' 的早期消息');
+    }
+  }
+  assert.equal(seen.size,5);
+});
+test('穿越众面对朝廷和乡绅，只能从本方处置，支线和转场不丢前因',()=>{
+  for(const c of E.cards)assert.doesNotMatch(c.who,/吴明[晋进]|刘大[霖林]|冯教谕|吴知县|县尊/u,c.id);
+  const read=(id,side)=>E.source(id).options[side==='L'?0:1].note;
+  assert.match(E.source('X02a').body,/接班.*缆绳/u);
+  assert.doesNotMatch(E.endings.E02a.body,/耗光|忘带|油桶/u);
+  assert.match(E.endings.E02a.body,/两天一夜/u);
+  assert.match(read('B037a','L'),/画.*台阶/u);
+  for(const id of ['B056c','B071b'])assert.equal(E.source(id).cond,'B037aL');
+  assert.doesNotMatch(read('J08c','R'),/醒/u);
+  assert.match(E.endings.YJ08c.body,/睁眼/u);
+  assert.match(E.source('B112c').body,/往回走/u);
+  assert.match(read('K09c','R'),/隔壁班/u);
 });

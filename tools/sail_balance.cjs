@@ -52,9 +52,9 @@ function test(kind,n,pace,echo=false){
  let endings={},acts=Array(13).fill(0),durations=[],at=0,reason=[];
  for(let i=0;i<n;i++){
   let s=E.prepare(i===0?'maqianzhu':pick(E.people).id,pace);
-  while(['play','report'].includes(s.phase)){
+  while(['play','report','aside'].includes(s.phase)){
     let c=E.at(s),cmd,oc;
-    if(!c)cmd='N';
+    if(!c)cmd=E.allowed(s)[0];
     else if(kind==='rnd')cmd=pick(['L','R']);
     else if(['L','R'].includes(kind))cmd=kind;
     else if(kind.startsWith('greed')){

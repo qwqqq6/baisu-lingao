@@ -12,7 +12,7 @@ const E=global.SailEngine.createEngine(B)
 let seed=88128
 const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 function branch(s){
- return {...s,reserve:{...s.reserve},trust:{...s.trust},contacts:{...s.contacts},contactLog:{},picks:Object.create(s.picks),
+ return {...s,reserve:{...s.reserve},trust:{...s.trust},contacts:{...s.contacts},greeted:{...s.greeted},contactLog:{},picks:Object.create(s.picks),
        history:s.history.slice(),events:s.events.slice(),actions:s.actions.slice(),summary:s.summary.slice()}
 }
 function tr(s,x,plan={}){

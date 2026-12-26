@@ -38,9 +38,12 @@
       return Array.isArray(a)?a.filter(id=>id==='home'||id==='return'||Object.hasOwn(engine.endings,id)):[];
     };
     function remember(s){
-      if(!s.ending||s.ending==='preview')return;
+      const reached=new Set(s.asides);
+      if(s.ending&&s.ending!=='preview')reached.add(s.ending);
+      if(!reached.size)return;
       const a=unlocked();
-      if(!a.includes(s.ending))put('endings',a.concat(s.ending));
+      const added=[...reached].filter(id=>!a.includes(id));
+      if(added.length)put('endings',a.concat(added));
     }
     function preserve(){
       const data=slot('auto');
@@ -78,7 +81,7 @@
       document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),30000);
     }
-    const defaults={muted:false,music:44,air:28,fx:55,motion:true,type:'medium',hint:true,review:false};
+    const defaults={muted:false,music:44,air:28,fx:55,motion:true,type:'medium',hint:true,review:false,scenes:true};
     const prefs={...defaults};
     const data=get('options')||{};
     for(const [key,value] of Object.entries(defaults)){

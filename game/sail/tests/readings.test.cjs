@@ -44,6 +44,7 @@ test('防止标题、读屏名称、比较、回话和纪事直接插入绝对�
   assert.doesNotMatch(code,/\$\{(?:s\.trust\[.+?\]|s\.reserve\[.+?\]|[hv]\.(?:trust|reserve)\[.+?\]|rules\.(?:ally|gate|high|low)|j\.(?:bill|threshold)|job\.bill|[sh]\.match\.score|x\.value)\}/);
   assert.doesNotMatch(code,/0 或 100|满 100|到 58|点信任|点交情|点余量|还差 \x27\+/);
   assert.match(code,/dial\.word\(k,s\.reserve\[k\]\)/);
-  assert.match(code,/dial\.word\(k,x\.value\)/);
+  assert.match(code,/word\(k,x\.value,c\)/);
+  assert.match(code,/E\.waiting.+?dial\.word\(k,n\)/);
   assert.match(code,/dial\.cause\(k,e\.high\)/);
 });

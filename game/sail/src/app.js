@@ -10,7 +10,8 @@
   const chars='〇一二三四五六七八九十';
   const han=n=>n<=10?chars[n]:(n>=20?chars[Math.floor(n/10)]:'')+'十'+(n%10?chars[n%10]:'');
   const dial=SailReadings.create(B);
-  const standing=(k,n)=>cg(k)+' · '+dial.word(k,n);
+  const word=(k,n,card)=>s&&groups[k]&&E.waiting(s,k,card?.act,card?.id)?.label||dial.word(k,n);
+  const standing=(k,n,card)=>cg(k)+' · '+word(k,n,card);
   const voice=(k,n)=>dial.sense(k,n);
   const hint=(k,n)=>dial.trend(k,n);
   const soundLevel=v=>!v?'关':v<34?'轻':v<70?'中':'响';
@@ -56,7 +57,7 @@
   const partnerNames=a=>[...a.target].map(cg).join('、');
   const terminal=()=>s?.phase==='end'||s?.phase==='lost';
   const fatal=p=>p.hit.map(k=>cg(k)+(s.reserve[k]+p.net[k]>0?'将满溢':'将用尽')).join('、');
-  const consequence=p=>p.hit.length?fatal(p)+'，此局即止':E.endings[p.effect]?.kind==='aside'?'这一手会以别传收场':({delay:'暂且搁下，过关时还得办',short:'补救不及，将转入岔史',leave:'此后转入岔史'}[p.effect]||'');
+  const consequence=p=>p.hit.length?fatal(p)+'，此局即止':E.endings[p.effect]?.kind==='aside'?'收录一篇别传，读完还能继续':({delay:'暂且搁下，过关时还得办',short:'补救不及，将转入岔史',leave:'此后转入岔史'}[p.effect]||'');
   const paceTitle=k=>k==='full'?'全卷':'精简';
   let s=null,home=true,modal=[],draft,confirmAction,fetchError='',toastTimer,busy=false,drag=null,lock=0,undoData=null,noticeFocus=null;
   const reduced=()=>!pref.motion||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,13 +67,15 @@
     s.legacy&&s.actions.length===s.legacy?s.legacyCursor:s.cursor;
   const history=id=>s?.history.find(h=>h.id===id);
   const act=()=>E.currentAct(s);
-  const viewed=id=>!!s?.picks[id]||now()?.id===id;
+  // 翻过图页才看得到的文字和题图，不要在翻页前收入笺注和图录。
+  const pending=state=>pref.scenes&&state?.phase==='play'&&E.scene(state);
+  const viewed=id=>!!s?.picks[id]||now()?.id===id&&!pending(s);
   const place=id=>chapters[item(id).ch];
   const logNumber=h=>s.history.indexOf(h)+1;
   const tab=()=>modal.at(-1)||{};
-  const pageName=state=>state.phase==='lost'?E.endings[state.ending].title:
+  const pageName=state=>['lost','aside'].includes(state.phase)?E.endings[state.ending].title:
     state.phase==='end'?lastTitle(state.ending):state.phase==='handover'?'交班':
-    state.phase==='report'?'本幕收场':E.at(state).title;
+    state.phase==='report'?'本幕收场':B.passages[pending(state)?.point]?.title||E.at(state).title;
   const collected=(seen,total)=>!seen?'未见':seen>=total?'收齐':'已收录';
   const ribbon=key=>({1:'海棠',2:'松青',3:'鹅黄'})[key];
   const glossary=()=>B.gloss.filter(g=>viewed(g.id));
@@ -106,7 +109,7 @@
     if(!S.persisted()&&s.history.length%50===0)shout('浏览器没有保留存档的空间。请到存档页导出文件。',5000);
   }
   function music(){
-    const track=home?'cover':s.phase==='lost'?(E.endings[s.ending]?.kind==='aside'?'counter':'stone'):s.phase==='end'?'return':now()?.ch===chapters.findIndex(c=>c.id==='B121')?'stone':act().music;
+    const track=home?'cover':s.phase==='aside'?'counter':s.phase==='lost'?'stone':s.phase==='end'?'return':now()?.ch===chapters.findIndex(c=>c.id==='B121')?'stone':act().music;
     timbre.set(track);
   }
   function goHome(){
@@ -121,7 +124,7 @@
     if(backup&&s&&s.actions.length&&JSON.stringify(E.save(s))!==JSON.stringify(E.save(next)))S.write('return',s);
     s=next;S.include(s);undoData=null;fetchError='';
     persist();resume();
-    timbre.fx(B.sounds[now()?.id]||'fold',.81);
+    timbre.fx(showScene()?'fold':B.sounds[now()?.id]||'fold',.81);
   }
   function change(cmd){
     E.execute(s,cmd);persist();
@@ -160,8 +163,11 @@
   function targets(){
     if(terminal())return `<h3>此局已收场</h3><p>${[...act().target].map(k=>standing(k,s.trust[k])).join('　')}</p>`;
     if(s.cleared||s.phase==='report')return `<h3>本幕关口已过</h3><p>${[...act().target].map(k=>standing(k,s.trust[k])).join('　')}。${s.act<acts.length?'交班时的余量和各方交情都带到下一幕。':''}</p>`;
-    return `<h3>让两家都肯出力</h3>
-      ${[...act().target].map(k=>`<button class="target" data-cmd="group:${k}"><span>${cg(k)}</span><b class="${s.trust[k]>=rules.ally?'up':''}">${s.contacts[k]?dial.word(k,s.trust[k]):'尚未打交道'}</b>${s.trust[k]>=rules.ally?icon('check',13):icon('chev',13)}</button>`).join('')}
+    return `<h3>${[...act().target].some(k=>E.waiting(s,k))?'先同两家打通往来':'让两家都肯出力'}</h3>
+      ${[...act().target].map(k=>{
+        const ready=!E.waiting(s,k)&&s.trust[k]>=rules.ally;
+        return `<button class="target" data-cmd="group:${k}"><span>${cg(k)}</span><b class="${ready?'up':''}">${s.contacts[k]?word(k,s.trust[k]):'尚未打交道'}</b>${ready?icon('check',13):icon('chev',13)}</button>`;
+      }).join('')}
       <p>${E.unstable(s).length?E.unstable(s).map(k=>standing(k,s.reserve[k])).join('，')+'。':'四项都稳当。'}${s.debt?'还有旧账要收拾。':''}</p>`;
   }
   function monitor(){
@@ -170,10 +176,15 @@
       return tabBtn('goal',`<span class="statIcon">${icon(k,25)}</span><span class="stName">${stats[k]}</span>${meter(k,n)}<em></em>`,'measure '+cls,`data-k="${k}" title="${standing(k,n)}。${B.statNotes[k]}" aria-label="${standing(k,n)}，查看余量"`);
     }).join('')}</div>`;
   }
-  function prior(){
+  function prior(onPage=false){
     const h=s.history.at(-1);
+    if(s.history.length===s.actStart&&incoming().length){
+      return tabBtn('goal',`上幕留下的麻烦　${incoming().map(x=>line(x.key,x.delta)).join('')} ${icon('chev',15)}`,'prior incoming');
+    }
     if(!h||s.history.length===s.actStart)return `<div class="openingHint">${s.history.length?cnAct(s.act)+'　·　'+act().name:'左右滑动选一边，按住选项看得失'}</div>`;
-    return tabBtn('decision:'+h.id,`<span>${recentNote(h)}</span>`,'prior',`title="上回 · ${item(h.id).title}" aria-label="上回，${recentNote(h)}"`);
+    if(E.endings[h.effect]?.kind==='aside')return tabBtn('ending:'+h.effect,'回看别传　'+E.endings[h.effect].title,'prior rewind');
+    if(!onPage&&now()?.id===s.opened)return tabBtn('decision:'+h.id,'回看上回　'+item(h.id).title,'prior rewind');
+    return tabBtn('decision:'+h.id,`<span><b class="echo">上回</b>${recentNote(h)}</span>`,'prior',`title="上回 · ${item(h.id).title}" aria-label="上回，${recentNote(h)}"`);
   }
   function choice(side) {
     const c=now(),l=side==='L',arr=icon(l?'left':'right',21);
@@ -184,7 +195,7 @@
     return `<div class="press">
       <article id="card" class="card paper" data-card="${c.id}">
         <div class="plate" id="grip">
-          ${art(E.illustration(s),c.title,'fetchpriority="high"')}${c.special?`<b class="badge">${statusBadge(c)}</b>`:c.exit?'<b class="badge twist">别传岔口</b>':''}
+          ${art(E.illustration(s),c.title,'fetchpriority="high"')}${c.special?`<b class="badge">${statusBadge(c)}</b>`:c.exit?'<b class="badge twist">别传</b>':''}
           <span class="innerFrame"></span>
           <strong class="dragCaption"></strong>
         </div>
@@ -216,16 +227,22 @@
       ${btn('decision:'+id,'看看这一笔','log','bare')}${btn('backone','回上一步','turn','bare')}
     </div>`;
   }
+  const incoming=()=>s.summary[s.act-2]?.handoff||[];
+  function burden(items,label){
+    if(!items?.length)return '';
+    return `<div class="burden"><h4>${label}</h4>${items.map(x=>`<p>${line(x.key,x.delta)}${x.text}</p>`).join('')}</div>`;
+  }
   function account(r,detail=false){
     const a=acts[r.act-1],v=r.pass||r,help=r.jobs.filter(j=>j.helped);
     return `<div class="account"><h3>${a.name} ${hearts(r.grade)}</h3>
       <p>${a.reports[r.level]}</p>
       <div class="dataPair">
         <div>${tag('关口交情','green')}${[...a.target].map(k=>standing(k,v.trust[k])).join('　')}</div>
-        <div>${tag('余量')}${E.reserves.map(k=>standing(k,v.reserve[k])).join('　')}</div>
+        <div>${tag('收场余量')}${E.reserves.map(k=>standing(k,r.reserve[k])).join('　')}</div>
         ${r.brink?`<div>${tag('曾告急','scarlet')}${item(r.brink).title}</div>`:''}
         <div>${tag(pos(r.leader).name)}${r.jobs.length?(help.length===r.jobs.length?'每件事都有人搭手':help.length?'有人来帮过忙':'这回全由自己办'):'本幕无额外差事'}</div>
       </div>
+      ${burden(r.handoff,'带到下一幕的麻烦')}
       ${detail?help.map(j=>`<p class="slip"><b>${j.name}</b>　${j.reply}</p>`).join('')+(r.asked||[]).map(id=>trace(history(id))).join(''):''}
       </div>`;
   }
@@ -233,20 +250,32 @@
     const last=s.phase==='end',a=act(),h=s.history.at(-1),next=acts[s.act],r=s.summary.at(-1);
     const mark=last?s.ending==='preview'?'早期试玩 · 卷末':s.ending==='home'?'原书终卷':'重回正轨 · 卷末':cnAct(s.act)+'　·　收场';
     return `<section class="spread paper report"><div class="wideArt">${art(headingArt(a),a.name)}</div>
-      <div class="eyebrow">${mark}</div><h1>${last?lastTitle(s.ending):a.name}</h1>
-      <p>${a.reports[r.level]}</p>${h?tabBtn('decision:'+h.id,`<span>${recentNote(h)}</span>`,'lastWord'):''}<p class="finale">${last?lastStory(s.ending):a.end}</p>
-      ${last?`<div class="endSummary">${INDEX.every(threadEnd)?'一路遇到的故人，都有了下文。':'打开支线，可以回去看看错过的故事。'}</div>`:`<p class="grey nextMeet">下一幕要请${partnerNames(next)}两家出力。</p>`}
+      <div class="eyebrow">${mark}</div><h1>${last?lastTitle(s.ending):a.name}${last?'':hearts(r.grade)}</h1>
+      ${h?tabBtn('decision:'+h.id,`<span>${recentNote(h)}</span>`,'lastWord'):''}<p>${a.reports[r.level]}</p><p class="finale">${last?lastStory(s.ending):a.end}</p>
+      ${last?`<div class="endSummary">${INDEX.every(threadEnd)?'一路遇到的故人，都有了下文。':'打开支线，可以回去看看错过的故事。'}</div>`:burden(r.handoff,'带到下一幕的麻烦')||`<p class="grey nextMeet">下一幕要请${partnerNames(next)}两家出力。</p>`}
       <footer>${btn('reports','分幕回看','log','bare')}${last?btn('endings','结局簿','medal')+btn('home','合卷','home','redBtn'):btn('next','下一幕　'+next.name,'right','redBtn')}</footer>
       ${last?`<footer>${btn('slots','存档','save','bare')}${btn('diary','重走旧路','turn','bare')}${btn('new','另起一局','boat','bare')}</footer>`:''}
     </section>`;
   }
-  const lastTitle=id=>id==='return'?'散会以后':'第一个五年计划';
+  const lastTitle=id=>id==='preview'?'早期试玩卷末':id==='return'?'散会以后':'第一个五年计划';
   const lastStory=id=>id==='return'?'散了会，邬德才告诉马千瞩，门口还有几个人在等他。老马一听就知道，都是前一阵子请来救急的。那时候他说，等忙过了这一阵，有什么要求尽管来找他。“老邬，你倒教教我，我哪天才算忙过了这一阵？”':id==='home'?'文德嗣合上笔记本，照例问了一声，“还有没有别的事？”他自己是觉得今天可以早些散会了。“还有一项。”马千瞩说。反正是最后一项，文德嗣连本子也懒得再打开了。“咱们议一议临高的第一个五年计划。”':acts.at(-1).end;
   function endingInfo(id){
     return E.endings[id]||{act:acts.length,kind:'end',art:'session',title:lastTitle(id),body:lastStory(id)};
   }
   function endingTag(e){
-    return e.kind==='risk'?stats[e.key]+(e.high?'满溢':'用尽')+'　·　坏结局':e.kind==='aside'?'别传　·　彩蛋结局':e.kind==='branch'?'岔史　·　特别结局':'第一卷　·　终';
+    return e.kind==='risk'?stats[e.key]+(e.high?'满溢':'用尽')+'　·　坏结局':e.kind==='aside'?'同人别传　·　彩蛋':e.kind==='branch'?'岔史　·　特别结局':'第一卷　·　终';
+  }
+  function aside(){
+    const e=endingInfo(s.ending),h=s.history.at(-1);
+    return `<section class="spread paper report keepsake">
+      <div class="wideArt">${art(e.art,e.title)}</div>
+      <div class="eyebrow">${cnAct(s.act)}　·　同人别传</div>
+      <h1>${e.title}</h1>
+      <p class="leadIn">${recentNote(h)}</p>
+      <p class="alternate">${e.body}</p>
+      <p class="grey nextMeet">${icon('save',15)} 已收进结局簿。${s.ending==='YQ01a'?'船还没过镜面，蒙德在驾驶台上等着呢。':'读完这段闲话，还接着「'+act().name+'」往下办。'}</p>
+      <footer>${btn('decision:'+h.id,'看上一手','log','bare')}${btn('carryon','继续本幕','right','redBtn')}</footer>
+    </section>`;
   }
   function lost(){
     const e=endingInfo(s.ending),h=s.history.at(-1),k=e.key;
@@ -256,7 +285,7 @@
       <div class="wideArt">${art(e.art,e.title)}</div>
       <div class="eyebrow">${cnAct(s.act)}　·　${headline}</div>
       <h1>${e.title}</h1><p class="alternate">${e.body}</p>
-      <div class="causeLine">${h?btn('decision:'+h.id,option(item(h.id),h.side).label,'log','bare'):''}${why}</div>
+      <div class="causeLine"><span>${why}</span>${h?btn('decision:'+h.id,'回看最后一手','log','bare'):''}</div>
       <footer>${btn('retryact','本幕重来','turn')}${s.branch?btn('correct','回到岔口','','redBtn'):btn('retry','退一手','left','redBtn')}</footer>
       <footer class="under">${s.branch?btn('retry','退一手','left','bare'):''}${btn('endings','结局簿','medal','bare')}${btn('new','另起一局','boat','bare')}${btn('home','合卷','home','bare')}</footer>
     </section>`;
@@ -264,7 +293,7 @@
   function endingList(){
     const seen=S.unlocked(),total=Object.keys(E.endings).length+2;
     const seenHere=(n)=>seen.filter(k=>endingInfo(k).act===n);
-    return `<p>${seen.length===total?'诸篇收齐':seen.length?'已读的结局':'还没有收录结局'}</p><p class="grey">用尽或满溢会坏事，关口办砸了另有岔史。全卷里的玩笑开大了，也能另成一篇。退回重选，已经读过的篇目照旧留在这里。</p>
+    return `<p>${seen.length===total?'诸篇收齐':seen.length?'已读的结局和别传':'结局和别传都收在这里'}</p><p class="grey">用尽或满溢会坏事，关口办砸了另有岔史。别传是路上的笑话，读完还能接着当值。退回重选，已经读过的篇目照旧留在这里。</p>
       ${acts.map(a=>{
         const found=seenHere(a.id);
         return `<div class="endRow"><span>${cnAct(a.id)}　${a.name}</span><small>${collected(found.length,Object.values(E.endings).filter(e=>e.act===a.id).length+(a.id===acts.length?2:0))}</small></div>
@@ -276,14 +305,73 @@
     const e=endingInfo(id);
     return `<div class="picture">${art(e.art,e.title)}</div><div class="eyebrow">${fullAct(e.act)}　·　${endingTag(e)}</div>
       <h2>${e.title}</h2><p class="alternate">${e.body}</p>
-      <footer>${btn('back','结局簿','medal')}${btn('dismiss','回到桌上','check','redBtn')}</footer>`;
+      <footer>${btn('back','结局簿','medal')}${s?.phase==='aside'&&s.ending===id?btn('carryon','继续本幕','right','redBtn'):btn('dismiss','回到桌上','check','redBtn')}</footer>`;
+  }
+  // 图页只说明眼前这件事。正文的选项还没出现，按方向键不会替玩家落笔。
+  const showScene=()=>!home&&pending(s);
+  const introNames=keys=>[...keys].map(cg).join('、');
+  const sceneData=visit=>({...B.passages[visit.point],keys:visit.first});
+  function sceneWords(p){
+    const meet=p.keys&&p.title!==introNames(p.keys);
+    return `<div class="passagePlace">${icon('compass',17)} ${p.place}</div>
+      <h1>${p.title}</h1>
+      ${meet?`<div class="newFaces">初识　${introNames(p.keys)}</div>`:''}
+      <p>${p.body}</p>`;
+  }
+  function sceneSheet(v){
+    const p=sceneData(v);
+    const kind=v.point[0]==='@'?cnAct(s.act)+'　'+act().name:'';
+    const last=kind?'':`<div class="previousChoice">${prior(true)}</div>`;
+    return `<div class="passageStage"><div class="passageFold">${last}<article class="passage paper" id="passage">
+      <div class="landscape">${art(p.art,p.title,'fetchpriority="high"')}</div>
+      <div class="passageWords">${kind?`<div class="passageKind">${kind}</div>`:''}
+        ${sceneWords(p)}
+        <footer>${btn('turnpage',p.button+icon('right',18),'','redBtn')}</footer>
+      </div>
+    </article></div></div>`;
+  }
+  function visits(){
+    if(!s)return [];
+    const found=s.history.filter(h=>h.visit).map(h=>[h.id,h.visit]);
+    const v=E.arrival(s);
+    if(v)found.push([now().id,v]);
+    return found;
+  }
+  function sceneList(){
+    const rows=visits().reverse();
+    return `<p class="grey">${rows.length?'这一局走过的地方、遇见的人，点开可重看。':'启程以后，走过的地方和沿途遇见的人，都能在这里重看。'}</p>
+      <div class="album landscapes">${rows.map(([id,v])=>{
+        const p=sceneData(v);
+        return tabBtn('landscape:'+id,art(p.art,p.title,'loading="lazy"')+`<span>${cnAct(p.act)}　${p.title}</span>`);
+      }).join('')}</div>`;
+  }
+  function sceneAgain(id){
+    const row=visits().find(([k])=>id===k);
+    if(!row)return ['沿途图记','<p>还没有到这里。</p>'];
+    const p=sceneData(row[1]);
+    return [p.title,`<div class="picture">${art(p.art,p.title)}</div>
+      <div class="passagePlace">${cnAct(p.act)}　·　${p.place}</div>
+      <p>${p.body}</p>${[...p.keys].map(k=>`<p class="slip"><b>${cg(k)}</b>　${B.meetings[k].body}</p>`).join('')}
+      <footer>${[...p.keys].map(k=>btn('group:'+k,cg(k),'trust')).join('')}
+      ${btn('scenes','沿途图记','view','bare')}${btn('dismiss','回去','check','redBtn')}</footer>`];
   }
   function render(){
     trialOld='';lastSide='';
+    const v=showScene();
     document.body.classList.toggle('onCover',home);
-    document.body.dataset.page=home?'home':s.phase;
-    board.innerHTML=home?front():header()+(s.phase==='play'?deck():s.phase==='handover'?handover():s.phase==='lost'?lost():report());
+    document.body.dataset.page=home?'home':v?'scene':s.phase;
+    board.innerHTML=home?front():header()+(v?sceneSheet(v):s.phase==='play'?deck():s.phase==='handover'?handover():s.phase==='aside'?aside():s.phase==='lost'?lost():report());
     music();
+    if(v){
+      const p=sceneData(v),h=s.history.at(-1);
+      const before=s.history.length>s.actStart?(E.endings[h.effect]?.kind==='aside'?'上回别传，'+E.endings[h.effect].title:'上回，'+recentNote(h)):'';
+      by('reader').textContent=[before,p.place,p.title,p.keys?introNames(p.keys):'',p.body,p.button].filter(Boolean).join('。').replace(/([。！？]”?)。/gu,'$1');
+      return;
+    }
+    if(!home&&s.phase==='aside'){
+      const e=endingInfo(s.ending);
+      by('reader').textContent='同人别传。'+e.title+'。'+recentNote(s.history.at(-1))+' '+e.body+' 继续本幕';return;
+    }
     const c=home?null:now();
     const headline=home?'临高启明，第一卷，启航。':
       s.phase==='lost'?'结局，'+endingInfo(s.ending).title:
@@ -305,6 +393,7 @@
   }
   function goals(){
     return `<p>${act().intro}</p>${targets()}
+      ${burden(incoming(),'上幕交班时的情形')}
       ${terminal()?'':`<p class="grey">哪一项用尽或满溢，这局就结束了。${s.cleared||s.phase==='report'?'':'到关口还有人不肯出力，或是先前的难处没解决，你得设法补救。若是谈不拢，就要走入岔史。'}</p>`}
       ${E.reserves.map(k=>`<div class="reserveDetail">${icon(k,25)}<b>${stats[k]}<small>${dial.word(k,s.reserve[k])}</small></b><span>${B.statNotes[k]}</span></div>`).join('')}
       <footer>${btn('contacts','各方信任','trust')}${btn('duty','当值本领','stamp')}</footer>`;
@@ -334,8 +423,8 @@
     const active=E.factions.filter(k=>s.contacts[k]);
     return `<p class="grey">你可以向「肯出力」的朋友求援。缺什么，他们能帮你补上。手里太多，他们也能接过去一部分。求援会消耗信任。${s.called?'这一幕已经请'+cg(s.called)+'帮过忙。':'每幕只能求援一次。别等到用尽或满溢才开口。'}</p>
       <div class="groups">${[...active,...E.factions.filter(k=>!active.includes(k))].map(k=>{
-        const live=!!s.contacts[k],v=s.trust[k],help=E.canCall(s,k);
-        return tabBtn('group:'+k,`<span class="glyph">${k}</span><div><b>${cg(k)}</b><small>${help?'可求援 · ':''}${live?groups[k].call+' · '+stats[groups[k].stat]:'尚未打交道'}</small>${meter(k,live?v:null)}</div><strong>${live?dial.word(k,v):'—'}</strong>`,
+        const live=!!s.contacts[k],v=s.trust[k],help=E.canCall(s,k),wait=E.waiting(s,k);
+        return tabBtn('group:'+k,`<span class="glyph">${k}</span><div><b>${cg(k)}</b><small>${help?'可求援 · ':''}${live?(wait?'尚不能求援':groups[k].call+' · '+stats[groups[k].stat]):'尚未打交道'}</small>${meter(k,live&&!wait?v:null)}</div><strong>${live?word(k,v):'—'}</strong>`,
           'groupLink '+(live?help?'here':v<40?'cold':'':'unsaid'));
       }).join('')}</div>
       <p class="grey">对方「肯搭手」，遇上相应的差事就会帮你分担。过关要找的两家，都得至少「肯出力」。到了下一幕，以前打过的交道还算数。</p>`;
@@ -347,13 +436,16 @@
     const entries=logs.map(x=>{
       const c=item(x.id),head=prev!==c.act?`<h4>${cnAct(c.act)} · ${acts[c.act-1].name}</h4>`:'';
       prev=c.act;
-      return head+tabBtn(history(x.id)?'decision:'+x.id:'back',`<span>${why(x)}<small>${c.title}</small></span>${line(k,x.delta)}<strong>${dial.word(k,x.value)}</strong>`,'payRow');
+      const connected=x.why==='choice'&&g.firstHelp?.after===x.id;
+      return head+tabBtn(history(x.id)?'decision:'+x.id:'back',`<span>${why(x)}<small>${viewed(c.id)?c.title:pageName(s)}</small></span>${line(k,x.delta)}<strong>${connected?dial.word(k,x.value):word(k,x.value,c)}</strong>`,'payRow');
     });
-    const avail=E.canCall(s,k);
+    const avail=E.canCall(s,k),wait=E.waiting(s,k);
+    const first=s.greeted[k]||(E.arrival(s)?.first.includes(k)?now().id:'');
     const detail=!s.contacts[k]?'还没打过交道':s.called?'本幕已求援':s.trust[k]<rules.ally?'交情还不到':'眼下已不能求援';
-    return `<div class="callBox"><div>${seal(k,'personal')}<strong>${cg(k)}　${s.contacts[k]?dial.word(k,s.trust[k]):'尚未打交道'}</strong></div>
-      <p>${g.text}</p><div><b>${E.relief(s,k)>0?g.call:'请他们接手'}</b>　${line(g.stat,E.relief(s,k))} ${line(k,-rules.call)}</div>
-      ${btn('call:'+k,avail?'请'+cg(k)+'帮忙':detail,'trust','redBtn',avail?'':'disabled')}</div>
+    return `<div class="callBox"><div>${seal(k,'personal')}<strong>${cg(k)}　${s.contacts[k]?word(k,s.trust[k]):'尚未打交道'}</strong></div>
+      ${!first&&!s.contacts[k]?'<p>这一路还没有遇见他们。</p>':wait?`<p>${wait.why}</p>`:`<p>${g.text}</p><div><b>${E.relief(s,k)>0?g.call:'请他们接手'}</b>　${line(g.stat,E.relief(s,k))} ${line(k,-rules.call)}</div>
+      ${btn('call:'+k,avail?'请'+cg(k)+'帮忙':detail,'trust','redBtn',avail?'':'disabled')}`}</div>
+      ${first?`<p class="slip">${B.meetings[k].body}</p>`+btn('landscape:'+first,'重看初见','view','bare'):''}
       ${cap('往来明细，按幕结转','log')}
       <div class="payments">${entries.join('')||'<p>这一局还没跟他们打过交道。</p>'}</div>`;
   }
@@ -365,7 +457,7 @@
         <span><small>${cnAct(a.id)}</small><b>${a.name}</b></span>
         ${at?tag('当值','green'):r?hearts(r.grade):icon('chev',15)}`,'actRow '+(at?'here':''));
     }).join('')}</div>
-    <footer>${btn('threads','支线','fork')}${btn('glossary','人物名物','tag')}${btn('album','图录','view')}</footer>`;
+    <footer>${btn('threads','支线','fork')}${btn('glossary','人物名物','tag')}${btn('album','图录','view')}${btn('scenes','沿途图记','compass')}</footer>`;
   }
   function actPage(n){
     const a=acts[n-1],r=s?.summary[n-1],open=s&&s.act>=n;
@@ -436,6 +528,13 @@
     if(t.key)return (t.type==='relief'?'自动周转 · ':'求援 · ')+cg(t.key);
     return '';
   }
+  function encounter(m,c){
+    if(!groups[m.key])return '这一手取决于当时的余量。'+standing(m.key,m.score,c)+'。';
+    if(E.waiting(s,m.key,c.act,c.id)){
+      return m.key==='黎'?'一路上跟向导们打的交道，影响了他们这回的答复。':'你先前怎样对待'+cg(m.key)+'，他们还记得。';
+    }
+    return '这一手取决于当时的交情。'+standing(m.key,m.score,c)+'。';
+  }
   function decision(id){
     const h=history(id);
     if(!h)return '<p>尚未批到这里。</p>';
@@ -448,9 +547,10 @@
     const event=x=>`<p class="tiny">${capsule(x)}　${costs(x.shift)}${x.key?line(x.key,x.cost):''}</p>`;
     return `<div class="eyebrow">${cnAct(c.act)} · ${pos(h.leader).name}当值</div>
        ${face(c.who,'noteFace')}<p>${c.who}　${c.body}</p>
+       ${h.visit?btn('landscape:'+id,'重看过场','view','bare'):''}
        ${c.thread?btn('thread:'+c.thread,threads[c.thread].title,'fork','bare'):''}
        ${before.map(event).join('')}
-       ${h.origin?btn('decision:'+h.origin,'接上回 · '+item(h.origin).title,'turn','bare'):h.match?`<p class="grey">开牌时的情形是${standing(h.match.key,h.match.score)}。后来即便有变化，也不会重发这张牌。</p>`:''}
+       ${h.origin?btn('decision:'+h.origin,'接上回 · '+item(h.origin).title,'turn','bare'):h.match?`<p class="grey">${encounter(h.match,c)}后来即便有变化，也不会重发这张牌。</p>`:''}
        <div class="slip"><b>${sideName(h.side)} · ${chosen.label}</b><p>${chosen.note}</p>${chosenEffects(h)}</div>
        <p class="tiny beforeChoice">落笔前 <span>${Object.entries(h.before).map(([k,n])=>`<span>${standing(k,n)}</span>`).join(' ')}</span></p>
        ${j?`<p class="tiny">差事「${j.name}」另扣${stats[j.key]}。${j.helped?j.reply:''}</p>`:''}
@@ -490,8 +590,8 @@
   function artList(){
     const seen=new Map();
     for(const h of s?.history||[])seen.set(h.art,h.id);
-    if(now())seen.set(E.illustration(s),now().id);
-    return `<p class="grey">${seen.size?'本局翻过的画，点开可看大图。':'翻过的画会收在这里。'}</p>
+    if(now()&&!pending(s))seen.set(E.illustration(s),now().id);
+    return `${btn('scenes','沿途图记 · 重看过场和初见','compass')}<p class="grey">${seen.size?'本局翻过的画，点开可看大图。':'翻过的画会收在这里。'}</p>
       <div class="album">${[...seen].reverse().map(([name,id])=>tabBtn('picture:'+id,art(name,item(id).title,'loading="lazy"')+'<span>'+item(id).title+'</span>')).join('')}</div>`;
   }
   function picture(id){
@@ -542,8 +642,8 @@
       <footer>${btn('soundtrack','原声馆','music')}${document.fullscreenEnabled?btn('full',document.fullscreenElement?'退出全屏':'全屏',document.fullscreenElement?'shrink':'full'):''}</footer>
       ${cap('翻阅','book')}
       <div class="switch"><span>卡面字号</span><div class="pageTabs">${['small','medium','large'].map((k,i)=>btn('type:'+k,['小','中','大'][i],'','tab'+(pref.type===k?' active':''))).join('')}</div></div>
-      ${row('motion','翻牌动效')+row('hint','按住或拖动时看得失')+row('review','每张停下，读完结果再翻牌')}
-      ${s&&!terminal()&&s.phase!=='handover'?`<div class="switch"><span>本局篇幅</span><div class="pageTabs">${['full','core'].map(k=>btn('mode:'+k,paceTitle(k),'','tab'+(s.pace===k?' active':''))).join('')}</div></div>
+      ${row('scenes','换地方、初识各方时看大图')+row('motion','翻牌动效')+row('hint','按住或拖动时看得失')+row('review','每张停下，读完结果再翻牌')}
+      ${s&&['play','report'].includes(s.phase)?`<div class="switch"><span>本局篇幅</span><div class="pageTabs">${['full','core'].map(k=>btn('mode:'+k,paceTitle(k),'','tab'+(s.pace===k?' active':''))).join('')}</div></div>
         <p class="grey">从下一张生效。精简略过见闻和支线，仍要过关。换回全卷时，不会补发先前跳过的牌。错过的支线可从支线页重走。</p>`:''}
       <footer>${btn('about','题记','compass','bare')}${btn('help','玩法','help','bare')}${btn('dismiss','回去','check','redBtn')}</footer>`;
   }
@@ -551,7 +651,8 @@
     const c=now(),thisAct=act();
     const overview=`<button class="menuIntro" data-cmd="act:${thisAct.id}"><span>${fullAct(s.act)}</span><small>${paceTitle(s.pace)}　·　查看卷目　${icon('chev',14)}</small></button>`;
     const tools=[['goal','compass','余量与差事'],['contacts','trust','各方信任'],['duty','stamp',E.person(s).name+'当值'],['diary','log','纪事'],['catalog','book','卷目'],['glossary','tag','人物名物'],['endings','medal','结局簿'],['slots','save','存档'],['options','sliders','设置'],['help','help','玩法说明']];
-    if(c)tools.unshift(['versus','left','比较两案'],['current','note','本卡详情']);
+    if(c&&!showScene())tools.unshift(['versus','left','比较两案'],['current','note','本卡详情']);
+    else tools.unshift(['scenes','view','沿途图记']);
     return overview+`<div class="quick">${tools.map(([cmd,i,t])=>nav(cmd,i,t)).join('')}</div>
       <footer>${btn('home','封面','home','bare')}${btn('backone','撤回','turn','bare',s.history.length?'':'disabled')}${btn('dismiss','继续','right','redBtn')}</footer>`;
   }
@@ -561,7 +662,7 @@
       ${face(c.who,'noteFace')}<p class="grey">${cnAct(s.act)}　·　${c.special?badge(c):chapterTitle(place(c.id))}　·　${c.special?'同人推演':c.aside?'同人插话':c.cond==='*'?'主线':c.thread?'同人支线':s.origin?'前事回音':s.match?'信任与余量':'沿途见闻'}</p>
       ${c.thread?btn('thread:'+c.thread,'支线 · '+threads[c.thread].title,'fork'):''}
       ${s.origin?btn('decision:'+s.origin,'接上回 · '+item(s.origin).title,'turn','bare'):''}
-      ${s.match?`<p>开牌时${standing(s.match.key,s.match.score)}，所以你遇到的是这一面。</p>`:''}
+      ${s.match?`<p>${encounter(s.match,c)}</p>`:''}
       ${words.map(singleWord).join('')}
       <footer>${btn('picture:'+c.id,'看大图','full')}${btn('album','图录','view')}${cite(c)}</footer>`;
   }
@@ -569,14 +670,17 @@
   function help(){
     return `<div class="guides">
       ${cap('每张牌，选一边','book')}
-      <p>左右滑动卡牌，或点选项。用键盘可以按 ← 或 →。想先看得失，按住选项。移开再松手，就能取消。点上方图标查本幕目标，菜单里也能比较两案。</p>
+      <p>左右滑动卡牌，或轻点选项。用键盘可以按 ← 或 →。长按只看得失，松开后再点才作数。点上面的图标查本幕目标，菜单里也能比较两案。</p>
       ${cap('太少和太多都会输','inbox')}
       <p><b>人手、物资、戒备、士气，任何一项用尽或满溢，这局就结束了。</b>图标下的短线一变橙，就该留心。按住选项，↑ 表示增加，↓ 表示减少。双箭头表示变化较大。</p>
       ${cap('怎样走到原书结尾','compass')}
-      <p>第一道关口就在船队穿过镜面之前。穿越众和船员都得「肯出力」，上方各项也不能亮橙色。往后每幕要说服的人都会换。遇上险情可以当场解决，也可以暂且搁下，等过关时再付代价。</p>
-      <p>新开一局，每幕都避开险境、直接过关，才会读到原书里的最后一项议程。中途补救过，另有一篇收尾。若是没能补救，就顺着岔史往下走。遇见「别传岔口」，按住选项能看出哪边会提前收场。</p>
+      <p>第一道关口就在船队穿过镜面之前。穿越众和船员都得「肯出力」，各项余量也都得稳当。往后每幕要说服的人都会换。遇上险情可以当场解决，也可以暂且搁下，等过关时再付代价。</p>
+      <p>新开一局，每幕都避开险境、直接过关，才会读到原书里的最后一项议程。中途补救过，另有一篇收尾。若是没能补救，就顺着岔史往下走。遇见「别传」，读完点「继续本幕」，还接着刚才的事往下办。别传收在结局簿里。</p>
+      ${cap('过了关，下一幕怎么办','boat')}
+      <p>每幕收场，点「下一幕」就能接着走。余量和交情都带过去。临时求人过关，下一幕会多一桩麻烦。闹过险情或到了关口还周转不灵，也会带过去一桩。</p>
+      <p>过场图上点红钮或左右滑都能继续，不算出牌。想重看就从「卷目」打开「沿途图记」，也能在「设置」里关掉大图。</p>
       ${cap('各方交情','trust')}
-      <p>替谁办事，谁会记着。另一家要你办的事落了空，也可能跟你生分。每幕能求援一次，另有一次当值本领，都在菜单里。求援会消耗信任，过关前记得再看看两家的态度。</p>
+      <p>替谁办事，谁会记着。另一家要你办的事落了空，也可能跟你生分。每幕能求援一次，另有一次当值本领，都在菜单里。求援会消耗信任。乡里、县衙、商户和黎峒有人顺手帮忙，还得等两边正式有了往来，才能上门求援。</p>
       ${cap('想重走一段','turn')}
       <p>点卡牌下方的回话，可以重看或重选。精简模式保留主线、险情和岔史，过关条件相同。存档和结局簿保存在本浏览器。换设备之前，请导出存档。Esc 菜单，M 静音，J 纪事，B 卷目，S 存档。</p>
       </div><footer>${btn('about','题记和出处','compass') }${btn('back','晓得了','check','redBtn')}</footer>`;
@@ -589,9 +693,9 @@
       <p>主线依照读者维护的临高启明公开图书馆编排。对话和抉择经过改写，插话、支线和岔史是同人创作。比如北炜确实没让熊卜佑穿锁子甲。至于后来谁在船上试穿，书里可没说。</p>
       <p>席亚洲落水见《新世界》“${chapterTitle(place('B006a'))}”，采访和补拍是同人插话。“送督工上飞艇”借用读者的玩笑，只在图纸与梦里。小像据人物职务设计，部分小像也参考了公开活动照和署名头像。</p>
       <div class="inviteRow">${community()}<span>聊剧情、报错、一起做新牌</span></div>
-      <p class="grey">套色版画与生成辅助插画，题字取自马善政毛笔楷书（SIL OFL）。原创配乐与声音设计。旧版存档仍归旧版。</p>
+      <p class="grey">套色版画与生成辅助插画，题字取自马善政毛笔楷书（SIL OFL）。原创配乐与声音设计。新编沿用原来的进度，经典版另存。</p>
       <p>${sourceLink(chapters[0])}　${sourceLink(chapters.at(-1))}</p>
-      <footer>${old?'<a class="paperBtn" href="classic.html" target="_blank" rel="noopener">打开旧版</a>':''}${btn('catalog','查阅卷目','book')+btn('soundtrack','原声馆','music')}</footer>`;
+      <footer>${old?'<a class="paperBtn" href="classic.html" target="_blank" rel="noopener">打开经典版</a>':''}${btn('catalog','查阅卷目','book')+btn('soundtrack','原声馆','music')}</footer>`;
   }
   function resultPanel(id){
     const h=history(id),c=item(id);
@@ -608,11 +712,13 @@
       case 'options':return ['设置',options()];
       case 'menu':return ['菜单',more()];
       case 'endings':return ['结局簿',endingList()];
-      case 'ending':return ['重读结局',endingPage(arg)];
+      case 'ending':return [E.endings[arg]?.kind==='aside'?'重读别传':'重读结局',endingPage(arg)];
       case 'current':return [now().title,currentPanel()];
       case 'about':return ['题记与出处',about()];
       case 'soundtrack':return ['原声馆',soundPanel()];
       case 'album':return ['版画图录',artList()];
+      case 'scenes':return ['沿途图记',sceneList()];
+      case 'landscape':return sceneAgain(arg);
       case 'glossary':return ['人物与名物',notesPanel(Number(arg)||0)];
       case 'entry':{
         const g=B.gloss[+arg];
@@ -731,7 +837,7 @@
       el.nextElementSibling.textContent=level;el.setAttribute('aria-valuetext',level);
     }
     syncPrefs();timbre.mixNow();
-    if(k==='hint'&&!home)render();
+    if((k==='hint'||k==='scenes')&&!home)render();
   }
   async function imported(event){
     const input=event.target,file=input.files?.[0];input.value='';
@@ -751,7 +857,7 @@
     if(busy)return;
     const [key,arg]=cmd.split(':');
     timbre.enable();
-    if(!['play','mute','listen','skill','call','next','replace'].includes(key))timbre.fx('tap',.58);
+    if(!['play','mute','listen','skill','call','next','replace','turnpage','carryon'].includes(key))timbre.fx('tap',.58);
     switch(key){
       case 'home':goHome();break;
       case 'continue':resume();break;
@@ -763,10 +869,25 @@
       case 'pace':draft.pace=arg;paint(true);break;
       case 'begin':startOver();break;
       case 'mode':
-        if(s.pace!==arg){change('M'+arg);render();paint(true);shout('下一张起走'+paceTitle(arg))}
+        if(['play','report'].includes(s.phase)&&s.pace!==arg){change('M'+arg);render();paint(true);shout('下一张起走'+paceTitle(arg))}
         break;
       case 'play':flip(arg);break;
-      case 'next':actOnBoard('N','','send');window.scrollTo(0,0);break;
+      case 'turnpage':
+        if(showScene()){
+          actOnBoard('I','',B.sounds[now().id]||'rustle');
+          lock=performance.now()+200;window.scrollTo(0,0);
+        }
+        break;
+      case 'carryon':
+        if(s?.phase==='aside'){
+          home=false;closePane(false);change('C');render();
+          timbre.fx(now()?.special==='risk'?'bell':showScene()?'fold':B.sounds[now()?.id]||'rustle');
+          lock=performance.now()+200;window.scrollTo(0,0);
+        }
+        break;
+      case 'next':
+        if(s?.phase==='report'){actOnBoard('N','','send');lock=performance.now()+200;window.scrollTo(0,0)}
+        break;
       case 'replace':actOnBoard('H'+arg,pos(arg).name+'接班。','knot');window.scrollTo(0,0);break;
       case 'call':actOnBoard('A'+arg,E.relief(s,arg)<0?cg(arg)+'接手一部分，眼下能缓一缓了。':groups[arg].rescue,'well');break;
       case 'skill':actOnBoard('P',E.person(s).result,'well');break;
@@ -834,7 +955,7 @@
     trial.innerHTML=`<span>${danger.length?'<b class="warn">'+danger+'</b> ':''}${pref.hint?(costs(p.trust)||'各方信任不变'):option(c,side).label}${job?'<i>'+job.name+'，另扣'+cg(job.key)+(job.helped?'，有人分担':'')+'</i>':''}</span>`;
   }
   function flip(side){
-    if(!now()||busy||home||performance.now()<lock)return;
+    if(!now()||busy||home||showScene()||performance.now()<lock)return;
     busy=true;
     closePane(false);drag=null;lastSide='';trialOld='';
     const c=now(),id=c.id,el=by('card');
@@ -854,7 +975,8 @@
         if(wasY>10)window.scrollTo(0,Math.min(wasY,Math.max(0,board.scrollHeight-window.innerHeight)));
       }else window.scrollTo(0,0);
       const h=s.history.at(-1);
-      if(s.phase==='lost'){timbre.fx(E.endings[s.ending]?.kind==='aside'?'comic':'knot',.87)}
+      if(s.phase==='lost'||s.phase==='aside'){timbre.fx(s.phase==='aside'?'comic':'knot',.87)}
+      else if(showScene()){timbre.fx('fold',.72)}
       else if(now()?.special==='risk'){timbre.fx('bell',.86)}
       else if(now()?.special==='branch'&&!c.special?.startsWith('branch')){timbre.fx('stamp',1)}
       else if(B.sounds[now()?.id])timbre.fx(B.sounds[now().id],.81);
@@ -862,24 +984,36 @@
         const x=h.shortages[0];
         shout(stats[x.stat]+'见底，'+(x.aid?cg(x.aid)+'帮忙周转。':x.handover?'需交班。':'临时从'+stats[x.donor]+'调拨。'),3200);
       }else if(s.phase==='report'||s.phase==='end'){timbre.fx('send',.7)}
-      if(pref.review&&s.phase!=='lost')openPane('result',id);
+      if(pref.review&&!['lost','aside'].includes(s.phase))openPane('result',id);
     }),dur);
   }
   function down(e){
     if(e.button!==0||!e.isPrimary||dialog.open||!now()||home||busy)return;
+    if(showScene()){
+      const el=e.target.closest('#passage');
+      if(!el||e.target.closest('button'))return;
+      drag={page:true,el,pointer:e.pointerId,x:e.clientX,y:e.clientY};
+      el.setPointerCapture(e.pointerId);
+      return;
+    }
     const el=e.target.closest('#card');
     if(!el)return;
     const start=e.target.closest('button');
     if(start&&!start.dataset.side)return;
     const p={el,target:start,x:e.clientX,y:e.clientY,pointer:e.pointerId,delta:0,pull:false,cancel:false,started:performance.now()};
     drag=p;
-    if(start)mark(start.dataset.side);
+    if(start){hidePeek=0;mark(start.dataset.side)}
     else el.setPointerCapture(e.pointerId);
   }
   function move(e){
     const p=drag;
     if(!p||p.pointer!==e.pointerId||busy)return;
     const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(p.page){
+      if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx))p.cancel=true;
+      p.cross=!p.cancel&&Math.abs(dx)>Math.min(94,p.el.offsetWidth*.18)&&Math.abs(dx)>Math.abs(dy)*1.4;
+      return;
+    }
     if(p.target){
       const cancel=!p.target.contains(document.elementFromPoint(e.clientX,e.clientY));
       if(cancel!==p.cancel){p.cancel=cancel;mark(cancel?'':p.target.dataset.side)}
@@ -901,9 +1035,15 @@
     const p=drag;if(!p||e&&p.pointer!==e.pointerId)return;
     drag=null;
     if(p.el.hasPointerCapture(p.pointer))p.el.releasePointerCapture(p.pointer);
+    if(p.page){
+      if(!cancel&&p.cross&&!dialog.open&&p.el.isConnected&&showScene())click('turnpage');
+      return;
+    }
     if(p.target&&!p.pull){
-      if(cancel||p.cancel||!p.target.contains(document.elementFromPoint(e.clientX,e.clientY))){
-        hidePeek=performance.now()+140;
+      // 长按是预览。触屏松开后还会补发一次 click，别把它当成第二次选择。
+      // 新一次按下会清掉拦截，键盘和辅助技术触发的 click 不受影响。
+      if(cancel||p.cancel||performance.now()-p.started>=400||!p.target.contains(document.elementFromPoint(e.clientX,e.clientY))){
+        hidePeek=performance.now()+700;
       }
       mark();return;
     }
@@ -926,12 +1066,13 @@
     const op={m:'mute',j:'diary',b:'catalog',s:'slots','?':'help'}[key];
     if(op){e.preventDefault();click(op);return}
     if(home)return;
-    if(now()&&['ArrowLeft','ArrowRight'].includes(e.key)){
+    const forward=showScene()?'turnpage':s.phase==='aside'?'carryon':s.phase==='report'?'next':'';
+    const arrow=['ArrowLeft','ArrowRight'].includes(e.key);
+    if(forward&&((e.key==='Enter'||e.code==='Space')&&!e.target.closest('button')||arrow&&forward!=='next')){
+      e.preventDefault();click(forward);
+    }else if(now()&&arrow){
       e.preventDefault();flip(e.key==='ArrowLeft'?'L':'R');
     }else if(e.key==='Escape')openPane('menu');
-    else if((e.key==='Enter'||e.code==='Space')&&!e.target.closest('button')&&s.phase==='report'){
-      e.preventDefault();click('next');
-    }
   });
   board.addEventListener('pointerdown',down);
   board.addEventListener('focusin',e=>{if(e.target.dataset.side&&!drag&&!busy&&e.target.matches(':focus-visible'))mark(e.target.dataset.side)});

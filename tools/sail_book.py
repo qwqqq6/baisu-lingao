@@ -51,6 +51,7 @@ def threads_source():
             thread['ids'].append(cid)
             after[anchor].append(('|'.join(parts[:-1]),sid))
         check(list(track)==sorted(track),sid+' 线索次序颠倒')
+        check(list(track)==thread['refs'],sid+' 引题的相关牌须与实际挂接点一致')
         thread['steps']=[dict(anchor=k,ids=ids) for k,ids in track.items()]
         a,b=src[-2].split('|')[1],src[-1].split('|')[1]
         check(len(thread['steps'][-1]['ids'])==2 and a[:-1]==b[:-1] and a[-1]+b[-1]=='LR',sid+' 尾声应有两个去处')
@@ -171,6 +172,63 @@ def sidebook(w, cards, titles, scenes, art_map):
     w.update(special=cases,endings=endings)
 
 
+def passages(world,cards,id_map,titles,scenes):
+    def rows(name,size):
+        for i,line in enumerate(read(DOC/(name+'.txt')).splitlines(),1):
+            if not line.strip() or line.startswith('#'):continue
+            parts=[v.strip() for v in line.split('|')]
+            check(len(parts)==size and all(parts) and not re.search(r'[<>{}"]',line),f'{name} 第{i}行缺字或格式不对')
+            yield parts
+    acts=world['acts']
+    for group in world['groups'].values():
+        gate=group.get('firstHelp')
+        if not gate:continue
+        name=gate['after']
+        check(name in id_map and cards[id_map[name]]['cond']=='*',name+' 求援须在必经事件后开放')
+        check(gate['why'] and gate['label'] and not re.search(r'[\d<>{}]',gate['why']+gate['label']),name+' 求援小引有误')
+    records=list(rows('交班',7))
+    check(len(records)==len(acts)-1,'卷末不用交班，其余各幕都须有交接记载')
+    for a,(num,k,low,high,m,less,more) in zip(acts,records):
+        check(num==f'{a["id"]:02}' and k!=m and {k,m}<=world['stats'].keys(),num+' 交班项目不合')
+        check(all(15<=len(t)<=58 and not re.search(r'\d',t) for t in (low,high,less,more)),num+' 交班文字不合')
+        a['handoff']=[dict(key=k,low=low,high=high),dict(key=m,low=less,high=more)]
+
+    gallery={}
+    def artwork(name):
+        check(re.fullmatch('[a-z]+',name),'过场题图有误 '+name)
+        art='pass-'+name
+        check((PRINT/(art+'.webp')).is_file(),'缺过场题图 '+art)
+        return art
+    previous=-1
+    for point,name,place,title,body,button in rows('转场',6):
+        if point.startswith('@'):
+            check(re.fullmatch(r'@(?:0[1-9]|1[0-2])',point),'幕首有误 '+point)
+            anchor=acts[int(point[1:])-1]['first']
+        else:
+            check(point in id_map and cards[id_map[point]]['cond']=='*',point+' 过场须接必经牌')
+            anchor=id_map[point]
+        check(previous<anchor,point+' 过场重复或次序颠倒')
+        previous=anchor
+        check(3<=len(title)<=10 and 32<=len(body)<=88 and 3<=len(button)<=8 and len(place)<=22,point+' 小引篇幅不合')
+        check(not re.search(r'\d',title+body+place+button) and body not in scenes and title not in titles,point+' 数码、重题或重文 '+title)
+        art=artwork(name)
+        check(all(x['art']!=art for x in gallery.values()),'过场用图重复 '+name)
+        titles.add(title)
+        scenes.add(body)
+        gallery[point]=dict(title=title,body=body,art=art,place=place,button=button,act=cards[anchor]['act'])
+    check(all(f'@{a["id"]:02}' in gallery for a in acts),'幕首缺图')
+    introductions={}
+    for key,point,title,body in rows('初见',4):
+        check(key in world['groups'] and key not in introductions and point in gallery,'初见锚点或阵营有误 '+key)
+        check(title==world['groups'][key]['name'] and 25<=len(body)<=88 and not re.search(r'\d',title+body),key+' 初见文字不合')
+        gate=world['groups'][key].get('firstHelp')
+        if gate:
+            check(point in id_map and id_map[point]<=id_map[gate['after']],key+' 初见不得晚于求援')
+        introductions[key]=dict(point=point,art=gallery[point]['art'],title=title,body=body)
+    check(world['groups'].keys()==introductions.keys(),'有未写小引的势力')
+    world.update(passages=gallery,meetings=introductions)
+
+
 def read_source(partial=False):
     world = load_json(DOC/'局势.json')
     prefix = {1:'A', 2:'B'}
@@ -258,6 +316,19 @@ def read_source(partial=False):
         check(asides<=id_map.keys(),'插话未接上 '+str(asides-id_map.keys()))
         check(all((PRINT/(name+'.webp')).is_file() for name in world['portraits'].values()),'小像不全')
         sidebook(world,cards,titles,scenes,art_map)
+        passages(world,cards,id_map,titles,scenes)
+        # 连险局、岔史也一起查，防止补牌时把给别人的回话又抄一遍。
+        replies={}
+        for card in [*cards,*world['special'].values()]:
+            cid=card['id']
+            check(not re.search('吴明[晋进]|刘大[霖林]|冯教谕|吴知县|县尊',card['who']),cid+' 应从在场的本方人物叙述')
+            visible=[card['who'],card['title'],card['body']]
+            for side,opt in zip('LR',card['options']):
+                reply=opt['note']
+                check(reply not in replies,cid+side+' 与 '+replies.get(reply,'')+' 回话完全相同')
+                replies[reply]=cid+side
+                visible.extend([opt['label'],reply])
+            check(not re.search(r'\d',''.join(visible)),cid+' 卡面、选项和回话不报点数，故事里的计量用汉字')
         check(set(art_map)<=set(id_map)|set(world['special'])|set(world['endings']), '题图中有多余编号')
     check(all('act' in ch for ch in index),'章节没有幕次')
     for i,c in enumerate(cards):
@@ -333,7 +404,8 @@ def main():
     print(f'校书完成　{len(w["acts"])} 幕 / {sum(c["total"]>0 for c in w["chapters"])} 节，{len(cards)} 张，主线 {counter["*"]}，常叙 {counter["?"]}，'
           f'旧事回声 {sum(len(c["cond"])>2 for c in cards)}，互斥岔口 {sum(c["cond"].startswith("+") for c in cards)} 对')
     if not args.partial:
-        print('另有',len(w['special']),'张险局与岔史，',len(w['endings']),'种偏航收尾')
+        print('另有',len(w['special']),'张险局与岔史，',len(w['endings']),'篇险局、岔史结局和别传')
+        print('全卷',len(w['passages']),'处过场，',len(w['groups']),'方初见')
     print('各幕总张数　'+' / '.join(str(a['endIndex']-a['first']+1) for a in w['acts']))
 
 if __name__=='__main__':

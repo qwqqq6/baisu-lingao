@@ -175,8 +175,14 @@ test('试玩过幕先换篇幅再接续，回到第二幕开头保留旧交接�
   const s = E.restore(oldFile(oldFirst, '', 'report'));
   assert.equal(s.history.length, 13);
   assert.deepEqual(s.reserve, { 人: 39, 物: 55, 防: 57, 气: 48 });
+  assert.equal(s.summary.at(-1).level, 1);
+  assert.equal(s.summary.at(-1).grade, 2);
+  assert.deepEqual(s.summary.at(-1).handoff, [
+    { key: '人', delta: -E.rules.setback, text: B.acts[0].handoff[0].low }
+  ]);
   E.execute(s, 'Mfull');
   E.execute(s, 'N');
+  assert.deepEqual(s.reserve, { 人: 31, 物: 53, 防: 55, 气: 49 });
   const opening = E.save(s);
   E.execute(s, choose(s));
   assert.deepEqual(E.save(E.bookmark(roundTrip(s), 2)), opening);
@@ -288,6 +294,14 @@ test('试玩卷末仍是试玩记录，不换算成新版的通关结局', () =>
   assert.equal(s.history.length, 397);
   assert.equal(s.history.at(-1).id, 'B183k');
   assert.equal(s.ending, 'preview');
+  const jobs = s.history.filter(h => h.job);
+  assert.equal(jobs.length, 42);
+  for (const { id, job } of jobs) {
+    const current = E.source(id).job;
+    assert.equal(job.name, current.name, id);
+    assert.equal(job.reply, current.reply, id);
+  }
+  assert.deepEqual(s.summary.flatMap(r => r.jobs), jobs.map(h => h.job));
   assert.equal(E.bookmark(s, 12).act, 12);
   roundTrip(s);
 });

@@ -21,17 +21,15 @@
       return obj[key]-old;
     };
     const source=id=>cards[index.get(id)];
-    // 本牌的题图优先。与前五张撞画才换同类细节，重演仍从相同的已见图出发。
+    // 前五张里用过的画都让开。同题画已用尽，就取书桌细节，避免在别处画出本幕的地标。
+    const stills=['dispatch','book','letter','map','lamp','case'];
     function illustration(s,c=at(s),i=s.history.length){
       if(!c)return null;
       const used=[];
       for(let j=i-1;j>=0&&j>=i-5;j--)used.push(s.history[j].art);
       if(!used.includes(c.art))return c.art;
-      const a=acts[c.act-1], options=[...(book.alternates?.[c.art]||[]),a.print,a.art];
-      const other=options.find(name=>name&&!used.includes(name));
-      if(other)return other;
-      // 特殊牌连在一起，用过的同题图里选隔得最久的，不能把不相干的场面硬塞过来。
-      return options.reduce((best,name)=>name&&used.indexOf(name)>used.indexOf(best)?name:best,c.art);
+      const fresh=name=>!used.includes(name);
+      return book.alternates?.[c.art]?.find(fresh)||stills.find(fresh);
     }
     function prepare(initial=people[0].id,pace='full') {
       requireThat(positions.has(initial)&&['full','core'].includes(pace),'当值人或玩法不详');
@@ -39,7 +37,7 @@
         initial,initialPace:pace,leader:initial,pace,act:1,idx:-1,cursor:0,phase:'play',
         reserve:init(reserves,rules.start),trust:init(factions,rules.start),contacts:{},picks:{},
         history:[],events:[],summary:[],actions:[],contactLog:{},origin:null,match:null,
-        actStart:0,legacy:0,ending:null,loss:null,debt:0,trouble:0,lastRisk:-100,cleared:false,branch:null,checkpoint:null,used:false,called:'',relayed:false,incident:null,changes:0,turns:0
+        actStart:0,legacy:0,brink:'',earlier:0,opened:'',greeted:{},asides:[],ending:null,loss:null,debt:0,trouble:0,lastRisk:-100,cleared:false,branch:null,checkpoint:null,used:false,called:'',relayed:false,incident:null,changes:0,turns:0
       };
       for(const [key,n] of Object.entries(person(s).start))change(s.reserve,key,n);
       move(s);
@@ -233,8 +231,26 @@
       const k=groups[key].stat;
       return s.reserve[k]>65?-rules.relief:rules.relief;
     }
-    function canCall(s,key) {
+    // 互有耳闻、见过面和可以托人办事是三件事。旧档已发生的求援仅在重演原路时保留。
+    function waiting(s,key,atAct=s.act,atId=null) {
+      const gate=groups[key]?.firstHelp;
+      if(!gate)return null;
+      const anchor=source(gate.after);
+      if(atAct!==anchor.act)return atAct<anchor.act?gate:null;
+      if(!atId)return s.picks[anchor.id]?null:gate;
+      // 险局和岔史在牌库里另编在卷尾。回看要按当局的先后，不能用牌库下标。
+      if(source(atId)?.special){
+        const cut=s.history.findIndex(h=>h.id===anchor.id);
+        const step=s.history.findIndex(h=>h.id===atId);
+        return cut>=0&&(step<0||step>cut)?null:gate;
+      }
+      return index.get(atId)>index.get(anchor.id)?null:gate;
+    }
+    function eligible(s,key){
       return groupKey(key)&&s.phase==='play'&&!s.called&&!!s.contacts[key]&&s.trust[key]>=rules.ally;
+    }
+    function canCall(s,key) {
+      return eligible(s,key)&&!waiting(s,key);
     }
     function callSide(s,key) {
       const k=groups[key].stat;
@@ -251,6 +267,25 @@
       s.used=true;
       s.events.push({type:'skill',who:s.leader,act:s.act,shift,at:s.history.length});
     }
+    // 烽火、传闻也会影响往来，只有走到双方见面的那一页才介绍来人。
+    // 幕首按本幕实到的第一张牌记，其余插页都在精简和全卷共有的必经牌上。
+    function visitAt(s,c,firstInAct){
+      const point=firstInAct?'@'+String(c.act).padStart(2,'0'):c.id;
+      if(!book.passages?.[point])return null;
+      const first=factions.filter(k=>!s.greeted[k]&&book.meetings[k].point===point);
+      return {point,first:first.join('')};
+    }
+    function arrival(s,c=at(s)){
+      return c&&s.phase==='play'?visitAt(s,c,s.history.length===s.actStart):null;
+    }
+    function scene(s){
+      return at(s)?.id===s.opened?null:arrival(s);
+    }
+    function recordVisit(s,entry,visit=arrival(s)){
+      if(!visit)return;
+      entry.visit=visit;
+      for(const k of visit.first)s.greeted[k]=entry.id;
+    }
     function turn(s,side) {
       const c=at(s),p=preview(s,side);
       requireThat(!s.picks[c.id],'本局不得重复发同一张牌');
@@ -259,13 +294,15 @@
       for(const [key,n] of Object.entries(p.trust)){
         entry.trust[key]=applyTrust(s,key,n,{id:c.id,why:'choice',side});
       }
+      recordVisit(s,entry);
       s.picks[c.id]=side;
       s.history.push(entry);s.turns++;
       if(collapse(s,p.hit))return;
       entry.adjust=update(s,p.adjust);
       if(c.exit?.[side]){
-        s.branch={reason:'aside',id:c.id,at:s.history.length};
-        conclude(s,p.effect,{mark:c.id});return;
+        // 两案已经结算。别传只插一页，继续时不得再扣一回。
+        s.asides=s.asides.concat(p.effect);
+        s.phase='aside';s.ending=p.effect;s.idx=-1;return;
       }
       switch(c.special){
         case 'risk':
@@ -281,21 +318,36 @@
           else replace(s,p.effect);
           return;
       }
-      // 第一幕通过镜面、末幕开会以后的余波不再倒播关口。踩入警戒区仍会影响评语。
-      if(!s.brink&&reserves.some(k=>edge(s.reserve[k])))s.brink=c.id;
+      afterChoice(s);
+    }
+    function afterChoice(s){
+      // 正文和别传共用这一段，恢复后仍可能先出险情或到关口。
+      if(!s.brink&&reserves.some(k=>edge(s.reserve[k])))s.brink=s.history.at(-1).id;
       if(!caution(s))move(s);
+    }
+    // 余量在中线哪一边，就往哪一边再偏一点。留足下幕第一手的周转余地。
+    function handoff(s,level,unsettled){
+      if(s.act<=s.earlier||s.act===acts.length)return [];
+      const plan=currentAct(s).handoff;
+      return plan.filter((_,i)=>i===0?level!==3:unsettled).map(({key,low,high})=>{
+        const carry=50+round((s.reserve[key]-50)*rules.carry);
+        const dir=carry>50?1:-1;
+        const value=between(carry+dir*rules.setback,rules.floor+rules.setback,rules.ceiling-rules.setback);
+        return {key,delta:value-carry,text:dir>0?high:low};
+      });
     }
     function finishAct(s) {
       const a=currentAct(s),pass=s.checkpoint.passed;
       const ranks=[...a.target].map(k=>s.checkpoint.trust[k]);
       const level=(ranks[0]>=rules.ally?2:0)+(ranks[1]>=rules.ally?1:0);
-      const grade=1+Number(level===3)+Number(!s.brink&&!s.trouble&&!s.checkpoint.debt&&!reserves.some(k=>unsteady(s.checkpoint.reserve[k])));
+      const unsettled=!!(s.brink||s.trouble||s.checkpoint.debt||reserves.some(k=>unsteady(s.checkpoint.reserve[k])));
+      const grade=1+Number(level===3)+Number(!unsettled);
       const since=s.history.length-s.actStart;
       const jobs=s.history.slice(s.actStart).filter(x=>x.job).map(x=>x.job);
       const insight=Object.keys(s.contacts).filter(k=>s.trust[k]>=rules.ally);
       s.summary.push({act:s.act,leader:s.leader,level,grade,since,insight,jobs,changed:s.relayed,
         trust:{...s.trust},reserve:{...s.reserve},until:s.history.length,actionCount:s.actions.length+1,
-        pass,asked:s.checkpoint.asked,brink:s.brink||'',trouble:s.trouble});
+        pass,asked:s.checkpoint.asked,brink:s.brink||'',trouble:s.trouble,handoff:handoff(s,level,unsettled)});
       s.phase=s.act===acts.length?'end':'report';
       if(s.phase==='end')s.ending=!s.legacy&&s.summary.every(r=>r.asked?.length===0&&!r.trouble&&r.grade===3)&&!s.events.some(e=>['handover','transfer','relief'].includes(e.type))?'home':'return';
       s.idx=-1;
@@ -307,25 +359,33 @@
       s.called='';s.used=s.relayed=s.cleared=false;
       s.debt=s.trouble=0;s.brink='';s.lastRisk=-100;s.checkpoint=null;
       for(const k of reserves)s.reserve[k]=50+round((s.reserve[k]-50)*rules.carry);
+      for(const change of s.summary.at(-1).handoff||[])s.reserve[change.key]+=change.delta;
       for(const k of factions)s.trust[k]=50+round((s.trust[k]-50)*rules.trustCarry);
       s.cursor=a.first;move(s);
     }
     function allowed(s) {
       if(s.phase==='play')return ['L','R'];
+      if(s.phase==='aside')return ['C'];
       if(s.phase==='report')return ['N'];
       if(s.phase==='handover')return people.filter(p=>p.id!==s.leader).map(p=>'H'+p.id);
       return [];
     }
 
-    function execute(s,cmd) {
+    function execute(s,cmd) {return perform(s,cmd,false)}
+    function perform(s,cmd,replay) {
       requireThat(typeof cmd==='string'&&cmd.length>0&&cmd.length<30,'记录里有不认识的指令');
       if(s.phase==='play'&&(cmd==='L'||cmd==='R'))turn(s,cmd);
+      // 图页仅记已读。没有出牌、扣费或挪动游标，纯逻辑验算可以略读。
+      else if(cmd==='I'&&scene(s))s.opened=at(s).id;
       else if(s.phase==='play'&&cmd==='P')useSkill(s);
-      else if(s.phase==='play'&&cmd.length===2&&cmd[0]==='A'&&canCall(s,cmd[1]))callSide(s,cmd[1]);
+      else if(cmd.length===2&&cmd[0]==='A'&&(replay?eligible(s,cmd[1]):canCall(s,cmd[1])))callSide(s,cmd[1]);
       else if(s.phase==='handover'&&cmd[0]==='H'){
         const old=oldGame(s.initial,s.initialPace,s.actions);
         previewEdition().execute(old,cmd);
         return Object.assign(s,upgrade(old));
+      }
+      else if(s.phase==='aside'&&cmd==='C'){
+        s.ending=null;s.phase='play';afterChoice(s);
       }
       else if(s.phase==='report'&&cmd==='N')nextAct(s);
       else if(['Mfull','Mcore'].includes(cmd)&&['play','report'].includes(s.phase)){
@@ -337,7 +397,7 @@
     }
     const stamp='lgqm.sail.1';
     function save(s) {
-      return {stamp,version:book.version,leader:s.initial,mode:s.initialPace,path:[...s.actions],prefix:s.legacy,
+      return {stamp,version:book.version,leader:s.initial,mode:s.initialPace,path:[...s.actions],prefix:s.legacy,earlier:s.earlier,priorMoves:s.priorMoves||0,
         seen:s.history.length,phase:s.phase,last:s.history.at(-1)?.id||'',face:at(s)?.id||'',ids:s.history.map(h=>h.id),
         outcome:s.ending,edition:s.edition||book.version};
     }
@@ -355,19 +415,28 @@
       for(const cmd of path)old.execute(s,cmd);
       return s;
     }
-    function upgrade(s) {
+    function upgrade(s,earlier=0) {
       // 旧书签按当年的顺序和算法完整重走，之后才适用新判定，不倒改前面任何一手。
       const old=previewEdition(),a=currentAct(s),face=old.at(s);
       if(s.actions.length)s.legacyCursor=face?index.get(face.id):s.phase==='handover'?index.get(s.incident.id)+1:a.endIndex+1;
-      Object.assign(s,{legacy:s.actions.length,ending:null,loss:null,debt:0,trouble:0,lastRisk:-100,
+      Object.assign(s,{legacy:s.actions.length,brink:'',earlier,opened:'',greeted:{},asides:[],ending:null,loss:null,debt:0,trouble:0,lastRisk:-100,
         branch:null,checkpoint:null,cleared:false,edition:book.version});
       s.history.forEach((h,i)=>{
-        h.i=index.get(h.id);h.art=illustration(s,source(h.id),i);
+        const c=source(h.id);
+        h.i=index.get(h.id);h.art=illustration(s,c,i);
+        // 旧差事的账照原样保留，纪事和交接单共用本次校订过的事由。
+        if(h.job&&c.job)Object.assign(h.job,{name:c.job.name,reply:c.job.reply});
+        recordVisit(s,h,visitAt(s,c,!i||source(s.history[i-1].id).act!==c.act));
       });
       if(s.phase==='handover'){s.idx=index.get(s.incident.id);return s}
       if(s.phase==='end'){s.ending='preview';return s}
       if(collapse(s,beyond(s)))return s;
-      if(s.phase==='report')return s;
+      if(s.phase==='report'){
+        const r=s.summary.at(-1);
+        // 试玩的交接单没有过关快照。已经过幕按旧规，仍在交班页的用原评语判断余波。
+        r.handoff=handoff(s,r.level,r.grade<2+Number(r.level===3));
+        return s;
+      }
       requireThat(face&&index.has(face.id),'无法接续本张牌');
       s.idx=index.get(face.id);
       s.cursor=index.get(old.cards[s.cursor-1].id)+1;
@@ -379,25 +448,37 @@
       }
       return s;
     }
-    function playPath(leader,mode,path,prefix=0,edition=book.version) {
+    // 旧版已经交过的班照旧重演。停在交接页还未点“下一幕”的，从本次起算。
+    const crossings=path=>path.filter(cmd=>cmd==='N').length;
+    function playPath(leader,mode,path,prefix=0,edition=book.version,earlier=0,priorMoves=0) {
       requireThat(Array.isArray(path)&&path.length<4*cards.length+100,'记录长度不符');
       requireThat(Number.isInteger(prefix)&&prefix>=0&&prefix<=path.length,'旧档长度不符');
-      const s=prefix?upgrade(oldGame(leader,mode,path.slice(0,prefix))):prepare(leader,mode);
-      s.edition=edition;
-      for(const cmd of path.slice(prefix))execute(s,cmd);
+      const s=prefix?upgrade(oldGame(leader,mode,path.slice(0,prefix)),earlier):prepare(leader,mode);
+      requireThat(Number.isInteger(earlier)&&earlier>=0&&earlier<acts.length&&earlier<=crossings(path),'过幕记录不符');
+      s.edition=edition;s.earlier=earlier;
+      requireThat(Number.isInteger(priorMoves)&&priorMoves>=0&&priorMoves<=path.length,'旧版行程长度不符');
+      if(priorMoves)s.priorMoves=priorMoves;
+      for(let i=prefix;i<path.length;i++)perform(s,path[i],i<priorMoves);
       return s;
     }
     function restore(data) {
       const d=typeof data==='string'?JSON.parse(data):data;
       requireThat(d&&d.stamp===stamp&&typeof d.mode==='string'&&typeof d.leader==='string','这不是本版《启航》的存档');
       if(d.version==='1.0.0')return upgrade(previewEdition().restore(d));
-      requireThat(d.version===book.version,'未支持的存档版本');
-      const s=playPath(d.leader,d.mode,d.path,d.prefix,d.edition);
-      requireThat(s.phase===d.phase&&s.history.length===d.seen&&d.last===(s.history.at(-1)?.id||'')&&d.face===(at(s)?.id||'')&&s.ending===d.outcome
+      const prior=d.version==='1.1.0';
+      requireThat(prior||d.version===book.version,'未支持的存档版本');
+      requireThat(Array.isArray(d.path)&&d.path.length<4*cards.length+100,'记录长度不符');
+      if(prior)requireThat(!d.path.some(c=>c==='C'||c==='I'),'旧档含新指令');
+      const s=playPath(d.leader,d.mode,d.path,d.prefix,d.edition,prior?crossings(d.path):d.earlier,prior?d.path.length:d.priorMoves);
+      const phase=prior&&d.phase==='lost'&&endings[d.outcome]?.kind==='aside'?'aside':d.phase;
+      requireThat(s.phase===phase&&s.history.length===d.seen&&d.last===(s.history.at(-1)?.id||'')&&d.face===(at(s)?.id||'')&&s.ending===d.outcome
        &&Array.isArray(d.ids)&&d.ids.length===d.seen&&d.ids.every((v,i)=>s.history[i].id===v),'书签和行程不一致，原档已保留');
       return s;
     }
-    const retrace=(s,end)=>playPath(s.initial,s.initialPace,s.actions.slice(0,end),Math.min(s.legacy,end),s.edition);
+    function retrace(s,end){
+      const path=s.actions.slice(0,end);
+      return playPath(s.initial,s.initialPace,path,Math.min(s.legacy,end),s.edition,Math.min(s.earlier,crossings(path)),Math.min(s.priorMoves||0,path.length));
+    }
     function bookmark(s,act) {
       requireThat(Number.isInteger(act)&&act>0&&act<=s.act);
       if(act===1)return prepare(s.initial,s.initialPace);
@@ -433,7 +514,7 @@
       for(let i=s.history.length-1;i>=0;--i)if(!source(s.history[i].id).special)return s.history[i].id;
       return cards[0].id;
     }
-    return {illustration,due,prepare,execute,preview,save,restore,at,source,currentAct,allowed,people,person,canCall,canUse,relief,undo,
+    return {illustration,due,prepare,execute,preview,save,restore,at,source,currentAct,allowed,people,person,canCall,canUse,relief,undo,scene,arrival,waiting,
       bookmark,atChoice,cue,reserves,factions,groups,stats,rules,chapters,cards,acts,endings,unstable,debtors};
   }
   g.SailEngine={createEngine};

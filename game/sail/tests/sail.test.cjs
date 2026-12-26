@@ -116,8 +116,8 @@ test('偏航 · 每幕八种触线、四种岔史，加上别传和补救收尾�
       assert.ok(s.summary.some(r => r.asked.length || r.brink || r.trouble || r.grade < 3));
       continue;
     }
-    assert.equal(s.phase, 'lost');
     const entry = E.endings[ending];
+    assert.equal(s.phase,entry.kind==='aside'?'aside':'lost');
     assert.equal(s.act,entry.act);
     visited[entry.kind]++;
     if (entry.kind === 'risk') {
@@ -128,16 +128,30 @@ test('偏航 · 每幕八种触线、四种岔史，加上别传和补救收尾�
       assert.equal(E.at(back).id, s.loss.mark);
       E.execute(back,s.history.at(-1).side);
       assert.equal(back.ending, ending);
-    } else {
+    } else if(entry.kind==='branch'){
       const end = E.atChoice(s, s.branch.id);
       assert.equal(E.at(end).id, s.branch.id);
-      assert.equal(s.history.length - s.branch.at, entry.kind === 'branch' ? 3 : 0);
-      if (entry.kind === 'aside') {
-        const choice = s.picks[s.branch.id];
-        assert.equal(E.at(end).exit[choice], ending);
-        E.execute(end, choice === 'L' ? 'R' : 'L');
-        assert.notEqual(end.ending, ending);
-      }
+      assert.equal(s.history.length - s.branch.at,3);
+    } else {
+      const {id,side}=s.history.at(-1),end=E.atChoice(s,id);
+      assert.equal(E.at(end).exit[side],ending);
+      E.execute(end,side==='L'?'R':'L');
+      assert.notEqual(end.ending,ending);
+      const before=E.save(s),reserve={...s.reserve},trust={...s.trust};
+      assert.deepEqual(E.allowed(s),['C']);
+      assert.equal(s.loss,null);
+      assert.equal(s.branch,null);
+      assert.throws(()=>E.execute(s,'N'));
+      E.execute(s,'C');
+      assert.equal(s.ending,null);
+      assert.equal(s.phase,'play');
+      assert.notEqual(E.at(s).id,id);
+      assert.equal(s.history.length,before.seen);
+      assert.deepEqual(s.reserve,reserve);
+      assert.deepEqual(s.trust,trust);
+      assert.deepEqual(E.save(E.undo(s)),E.save(E.atChoice(s,id)));
+      assert.deepEqual(E.save(E.restore(E.save(s))),E.save(s));
+      assert.throws(()=>E.execute(s,'C'));
     }
   }
   assert.deepEqual(visited,{risk:96, branch:48, aside:15});
@@ -159,9 +173,15 @@ test('临时求援使士气 64 → 82 → 75，当手回落，仍须记入第六
     }
     E.execute(s,cmd);
     if (id === 'B065c') assert.equal(s.reserve.气,75);
+    if (s.act===6&&s.phase==='report') break;
   }
   assert.ok(changed);
   assert.equal(s.summary[5].brink,'B065c');
+  assert.equal(s.summary[5].grade,2);
+  assert.equal(s.summary[5].handoff[0].key,'物');
+  // 交班后初值已变，不能再照抄无险过关的后半卷。往后按实发的牌重新选路。
+  const {follow}=require('../../../tools/sail_balance.cjs');
+  while(E.allowed(s).length)E.execute(s,follow(s));
   assert.equal(s.ending,'return');
   assert.equal(E.restore(E.save(s)).ending, 'return');
 });
