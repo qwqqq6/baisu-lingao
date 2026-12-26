@@ -35,7 +35,7 @@
   const invite='https://qm.qq.com/q/KmuwMgAzse';
   const community=(front=false)=>`<a class="${front?'navBtn':'paperBtn'} qqJoin" href="${invite}" target="_blank" rel="noopener noreferrer" aria-label="加入 QQ 群" title="加入 QQ 群，打开群聊邀请">${icon('chat',19)}<span>${front?'<i>加入 </i>QQ 群':'加入 QQ 群'}</span>${front?'':icon('external',14)}</a>`;
   const nav=(cmd,glyph,txt,cls='')=>tabBtn(cmd,`${icon(glyph,19)}<span>${txt}</span>`,'navBtn '+cls);
-  const hearts=(g=3)=>`<span class="laurel" aria-label="${g===3?'顺利过关':g===2?'尚有周折':'险中求过'}">${[1,2,3].map(i=>`<i class="${i<=g?'filled':''}"></i>`).join('')}</span>`;
+  const hearts=(g=3)=>`<span class="laurel" aria-label="${g===3?'顺利过关':g===2?'尚有周折':'勉强过关'}">${[1,2,3].map(i=>`<i class="${i<=g?'filled':''}"></i>`).join('')}</span>`;
   const INDEX=Object.values(threads);
   const mainLeft=(a,ch)=>cards.slice(a.first,a.endIndex+1).filter(c=>c.cond==='*'&&(!ch||chapters[c.ch]===ch)
     &&(!s?.legacy||viewed(c.id)||ids.get(c.id)>=s.legacyCursor)).length;
@@ -47,7 +47,7 @@
     if(c.special==='faction')return badge(c)+'　'+dial.word(c.key,s.trust[c.key]);
     if(c.special==='settle'){
       const gaps=[...E.debtors(s).map(cg),...E.unstable(s).map(cg)];
-      return '最后一着　'+(s.debt?'旧账未清':gaps.length?gaps.slice(0,2).join('、')+'未稳':'可望收拾');
+      return '最后一着　'+(s.debt?'还有难处':gaps.length?gaps.slice(0,2).join('、')+'未稳':'可以补救');
     }
     return badge(c);
   };
@@ -56,7 +56,7 @@
   const partnerNames=a=>[...a.target].map(cg).join('、');
   const terminal=()=>s?.phase==='end'||s?.phase==='lost';
   const fatal=p=>p.hit.map(k=>cg(k)+(s.reserve[k]+p.net[k]>0?'将满溢':'将用尽')).join('、');
-  const consequence=p=>p.hit.length?fatal(p)+'，此局即止':E.endings[p.effect]?.kind==='aside'?'写进别传，此局到此为止':({delay:'先应付，关口另算一笔',short:'还差些，这一步要走岔',leave:'放手，转入岔史'}[p.effect]||'');
+  const consequence=p=>p.hit.length?fatal(p)+'，此局即止':E.endings[p.effect]?.kind==='aside'?'这一手会以别传收场':({delay:'暂且搁下，过关时还得办',short:'补救不及，将转入岔史',leave:'此后转入岔史'}[p.effect]||'');
   const paceTitle=k=>k==='full'?'全卷':'精简';
   let s=null,home=true,modal=[],draft,confirmAction,fetchError='',toastTimer,busy=false,drag=null,lock=0,undoData=null,noticeFocus=null;
   const reduced=()=>!pref.motion||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -158,8 +158,8 @@
     return `<header class="playTop">${iconBtn('menu','menu','菜单')}</header>`;
   }
   function targets(){
-    if(s.cleared||s.phase==='report')return `<h3>本幕关口已过</h3><p>${[...act().target].map(k=>standing(k,s.trust[k])).join('　')}。过关后改变的余量和交情仍带进下一幕。</p>`;
     if(terminal())return `<h3>此局已收场</h3><p>${[...act().target].map(k=>standing(k,s.trust[k])).join('　')}</p>`;
+    if(s.cleared||s.phase==='report')return `<h3>本幕关口已过</h3><p>${[...act().target].map(k=>standing(k,s.trust[k])).join('　')}。${s.act<acts.length?'交班时的余量和各方交情都带到下一幕。':''}</p>`;
     return `<h3>让两家都肯出力</h3>
       ${[...act().target].map(k=>`<button class="target" data-cmd="group:${k}"><span>${cg(k)}</span><b class="${s.trust[k]>=rules.ally?'up':''}">${s.contacts[k]?dial.word(k,s.trust[k]):'尚未打交道'}</b>${s.trust[k]>=rules.ally?icon('check',13):icon('chev',13)}</button>`).join('')}
       <p>${E.unstable(s).length?E.unstable(s).map(k=>standing(k,s.reserve[k])).join('，')+'。':'四项都稳当。'}${s.debt?'还有旧账要收拾。':''}</p>`;
@@ -172,7 +172,7 @@
   }
   function prior(){
     const h=s.history.at(-1);
-    if(!h||s.history.length===s.actStart)return `<div class="openingHint">${s.history.length?cnAct(s.act)+'　·　'+act().name:'左右划，按住看得失'}</div>`;
+    if(!h||s.history.length===s.actStart)return `<div class="openingHint">${s.history.length?cnAct(s.act)+'　·　'+act().name:'左右滑动选一边，按住选项看得失'}</div>`;
     return tabBtn('decision:'+h.id,`<span>${recentNote(h)}</span>`,'prior',`title="上回 · ${item(h.id).title}" aria-label="上回，${recentNote(h)}"`);
   }
   function choice(side) {
@@ -224,7 +224,7 @@
         <div>${tag('关口交情','green')}${[...a.target].map(k=>standing(k,v.trust[k])).join('　')}</div>
         <div>${tag('余量')}${E.reserves.map(k=>standing(k,v.reserve[k])).join('　')}</div>
         ${r.brink?`<div>${tag('曾告急','scarlet')}${item(r.brink).title}</div>`:''}
-        <div>${tag(pos(r.leader).name)}${r.jobs.length?(help.length===r.jobs.length?'差事都有人分担':help.length?'有些差事得了帮手':'差事全靠自己'):'本幕无额外差事'}</div>
+        <div>${tag(pos(r.leader).name)}${r.jobs.length?(help.length===r.jobs.length?'每件事都有人搭手':help.length?'有人来帮过忙':'这回全由自己办'):'本幕无额外差事'}</div>
       </div>
       ${detail?help.map(j=>`<p class="slip"><b>${j.name}</b>　${j.reply}</p>`).join('')+(r.asked||[]).map(id=>trace(history(id))).join(''):''}
       </div>`;
@@ -235,13 +235,13 @@
     return `<section class="spread paper report"><div class="wideArt">${art(headingArt(a),a.name)}</div>
       <div class="eyebrow">${mark}</div><h1>${last?lastTitle(s.ending):a.name}</h1>
       <p>${a.reports[r.level]}</p>${h?tabBtn('decision:'+h.id,`<span>${recentNote(h)}</span>`,'lastWord'):''}<p class="finale">${last?lastStory(s.ending):a.end}</p>
-      ${last?`<div class="endSummary">${INDEX.every(threadEnd)?'沿途的人情，也都有了下文。':'想起沿途的故人了？翻翻支线，还能回去找他们。'}</div>`:`<p class="grey nextMeet">下幕得让${partnerNames(next)}都肯帮忙。</p>`}
+      ${last?`<div class="endSummary">${INDEX.every(threadEnd)?'一路遇到的故人，都有了下文。':'打开支线，可以回去看看错过的故事。'}</div>`:`<p class="grey nextMeet">下一幕要请${partnerNames(next)}两家出力。</p>`}
       <footer>${btn('reports','分幕回看','log','bare')}${last?btn('endings','结局簿','medal')+btn('home','合卷','home','redBtn'):btn('next','下一幕　'+next.name,'right','redBtn')}</footer>
       ${last?`<footer>${btn('slots','存档','save','bare')}${btn('diary','重走旧路','turn','bare')}${btn('new','另起一局','boat','bare')}</footer>`:''}
     </section>`;
   }
-  const lastTitle=id=>id==='return'?'擦掉的半行字':'下一项议程';
-  const lastStory=id=>id==='return'?'老马把几张临时调拨的条子叠齐了，拿手指头一弹。“还好，今儿总算能开个像样的会了。”纸背上有半行字，已经擦得看不清了。':id==='home'?'临出发那天，满屋子的电脑，连支笔也借不到。今天老马才伸出手，桌上骨碌碌滚过来三四支。他随手拣了一支。“好吧，下一项，临高的第一个五年计划。”':acts.at(-1).end;
+  const lastTitle=id=>id==='return'?'散会以后':'第一个五年计划';
+  const lastStory=id=>id==='return'?'散了会，邬德才告诉马千瞩，门口还有几个人在等他。老马一听就知道，都是前一阵子请来救急的。那时候他说，等忙过了这一阵，有什么要求尽管来找他。“老邬，你倒教教我，我哪天才算忙过了这一阵？”':id==='home'?'文德嗣合上笔记本，照例问了一声，“还有没有别的事？”他自己是觉得今天可以早些散会了。“还有一项。”马千瞩说。反正是最后一项，文德嗣连本子也懒得再打开了。“咱们议一议临高的第一个五年计划。”':acts.at(-1).end;
   function endingInfo(id){
     return E.endings[id]||{act:acts.length,kind:'end',art:'session',title:lastTitle(id),body:lastStory(id)};
   }
@@ -250,7 +250,7 @@
   }
   function lost(){
     const e=endingInfo(s.ending),h=s.history.at(-1),k=e.key;
-    const why=k?dial.cause(k,e.high)+'。':s.branch?.reason==='short'?'能挪用的余量或两家的交情仍不够。':'从「'+item(s.branch.id).title+'」起，走上了另一条路。';
+    const why=k?dial.cause(k,e.high)+'。':s.branch?.reason==='short'?'有人还不肯出力，或是手里的余量不够补救。':'从「'+item(s.branch.id).title+'」起，走上了另一条路。';
     const headline=endingTag(e);
     return `<section class="spread paper report lossSheet">
       <div class="wideArt">${art(e.art,e.title)}</div>
@@ -300,12 +300,12 @@
     return `<div class="names">${people.map(x=>leaderButton(x)).join('')}</div>
       <div class="voice"><q>${p.line}</q><small>${p.perk} · 跟${cg(p.home)}熟</small></div>
       <div class="paces">${['full','core'].map(x=>tabBtn('pace:'+x,`<b>${x==='full'?'全卷':'精简'}</b><small>${x==='full'?'含见闻和支线':'略过沿途见闻'}</small>`,'pace '+(draft.pace===x?'selected':''),`aria-pressed="${draft.pace===x}"`)).join('')}</div>
-      <p class="firstRule">往左或往右划。四项都别<b>用尽或满溢</b>。船队过海，得让穿越众和船员都肯出力。点上方图标看谁还没点头。</p>
+      <p class="firstRule">左右滑动，替当值的人拿个主意。<b>人手、物资、戒备和士气，耗尽或满溢都会输。</b>开船前，得让穿越众和船员都肯出力。</p>
       <footer>${btn('help','玩法','help','bare')}${btn('begin','从磅秤边开始','right','redBtn')}</footer>`;
   }
   function goals(){
     return `<p>${act().intro}</p>${targets()}
-      ${terminal()?'':`<p class="grey">哪一项用尽或满溢，都得收场。${s.cleared||s.phase==='report'?'':'临到关口，两家信任不够或手上还压着难事，会有人来要个说法。办不妥，事情就走了样。'}</p>`}
+      ${terminal()?'':`<p class="grey">哪一项用尽或满溢，这局就结束了。${s.cleared||s.phase==='report'?'':'到关口还有人不肯出力，或是先前的难处没解决，你得设法补救。若是谈不拢，就要走入岔史。'}</p>`}
       ${E.reserves.map(k=>`<div class="reserveDetail">${icon(k,25)}<b>${stats[k]}<small>${dial.word(k,s.reserve[k])}</small></b><span>${B.statNotes[k]}</span></div>`).join('')}
       <footer>${btn('contacts','各方信任','trust')}${btn('duty','当值本领','stamp')}</footer>`;
   }
@@ -314,31 +314,31 @@
     return `<div class="leaderLine"><q>${p.line}</q>
       <p>${face(p.name,'noteFace')}　${p.name} · ${p.seat}</p>
       <p>${p.perk}　${costs(p.use)}</p>
-      <p class="grey">每幕一次，不占一张牌。再替${cg(p.home)}办事，交情会多记一点。${s.used?'本幕的本领已经用过。':!E.canUse(s)?'眼下用不上这项本领，或是余量不够。':''}</p></div>
+      <p class="grey">本领每幕能用一次，用完还能照常选牌。${p.name}跟${cg(p.home)}熟，替他们办事更容易赢得信任。${s.used?'本幕的本领已经用过。':!E.canUse(s)?'眼下不能用这项本领。':''}</p></div>
       <footer>${btn('contacts','向人求援','trust')}${btn('skill',p.perk,'stamp','redBtn',E.canUse(s)?'':'disabled')}</footer>`;
   }
   function compare(){
     const c=now(),j=E.due(s);
     return `<h3>${c.title}</h3><p>${c.body}</p>
-      ${j?`<p class="slip">${j.name}，两案都得动用${stats[j.key]}。${j.helped?j.reply:'若是'+cg(j.group)+'肯搭手，原能分担一半。'}</p>`:''}
+      ${j?`<p class="slip"><b>${j.name}</b>　无论选哪边，这趟差事都要另扣${stats[j.key]}。${j.helped?j.reply:cg(j.group)+'这回还不肯搭手。'}</p>`:''}
       <div class="versus">${['L','R'].map(side=>{
         const f=E.preview(s,side),warn=consequence(f);
         return `<section class="caseFile"><h3>${option(c,side).label}</h3>
-          <div>${costs(f.shown)}</div><div>${costs(f.trust)||'双方交情持平'}</div>
+          <div>${costs(f.shown)}</div><div>${costs(f.trust)||'各方信任不变'}</div>
           ${warn.length?`<b class="loss">${warn}</b>`:''}
           ${btn('play:'+side,'选'+sideName(side)+'边',side==='L'?'left':'right')}
         </section>`;
-      }).join('')}</div><p class="grey">箭头朝上是添，朝下是减。双箭头动得多。差事和归队都已算在里头。</p>`;
+      }).join('')}</div><p class="grey">↑ 表示增加，↓ 表示减少。双箭头表示变化较大。上面已算进差事的消耗和收工归队的人手。</p>`;
   }
   function relations(){
     const active=E.factions.filter(k=>s.contacts[k]);
-    return `<p class="grey">有交情的人家，肯出力才好求援。缺了请人补，手里太多请人分。开一次口，便用去一份人情。${s.called?'这一幕已经请'+cg(s.called)+'帮过忙。':'每幕可以开一次口。见底或满额时没有周转。'}</p>
+    return `<p class="grey">你可以向「肯出力」的朋友求援。缺什么，他们能帮你补上。手里太多，他们也能接过去一部分。求援会消耗信任。${s.called?'这一幕已经请'+cg(s.called)+'帮过忙。':'每幕只能求援一次。别等到用尽或满溢才开口。'}</p>
       <div class="groups">${[...active,...E.factions.filter(k=>!active.includes(k))].map(k=>{
         const live=!!s.contacts[k],v=s.trust[k],help=E.canCall(s,k);
         return tabBtn('group:'+k,`<span class="glyph">${k}</span><div><b>${cg(k)}</b><small>${help?'可求援 · ':''}${live?groups[k].call+' · '+stats[groups[k].stat]:'尚未打交道'}</small>${meter(k,live?v:null)}</div><strong>${live?dial.word(k,v):'—'}</strong>`,
           'groupLink '+(live?help?'here':v<40?'cold':'':'unsaid'));
       }).join('')}</div>
-      <p class="grey">到了「肯搭手」，接差事时就有人分担一半。到了「肯出力」或更熟，才算过关。新一幕还记着上一幕的人情。已走过的岔口不再回头。</p>`;
+      <p class="grey">对方「肯搭手」，遇上相应的差事就会帮你分担。过关要找的两家，都得至少「肯出力」。到了下一幕，以前打过的交道还算数。</p>`;
   }
   function group(k){
     const logs=s.contactLog[k]||[],g=groups[k];
@@ -355,7 +355,7 @@
       <p>${g.text}</p><div><b>${E.relief(s,k)>0?g.call:'请他们接手'}</b>　${line(g.stat,E.relief(s,k))} ${line(k,-rules.call)}</div>
       ${btn('call:'+k,avail?'请'+cg(k)+'帮忙':detail,'trust','redBtn',avail?'':'disabled')}</div>
       ${cap('往来明细，按幕结转','log')}
-      <div class="payments">${entries.join('')||'<p>这一方还没有递来过事情。</p>'}</div>`;
+      <div class="payments">${entries.join('')||'<p>这一局还没跟他们打过交道。</p>'}</div>`;
   }
   function catalog(){
     return `<p class="grey">从《启航》末尾出发，接《新世界》全卷。打开每一幕可查原章，走过的路可以重来。</p>
@@ -412,8 +412,8 @@
       return btn('dismiss','眼下 · '+item(id).title,'book','traceRow');
     }));
     return `<div class="beginHead">${art(first.art,t.title)}<span>${threadStatus(t)} · ${cnAct(first.act)}至${cnAct(item(t.ids.at(-1)).act)}</span></div>
-      <p>${seen?t.intro:'从'+chapterTitle(place(first.id))+'一节起头。开头走到这里，后面的人情才会接上。'}</p>
-      ${missed?`<p class="slip">主线略过了这次相逢。回到这条支线的开头可以再走一趟。</p>`:''}
+      <p>${seen?t.intro:'从'+chapterTitle(place(first.id))+'一节起头。选全卷，遇见他们以后，后面的故事才会接着发生。'}</p>
+      ${missed?`<p class="slip">这次你错过了他们，可以从支线开头再走一趟。</p>`:''}
       <div class="traces">${route.join('')}</div>
       ${end?`<p class="slip"><b>此路收束 · ${item(end).title}</b><br>${recentNote(history(end))}</p>`:''}
       ${links.length?cap('这件事还牵连着','fork')+links.map(id=>trace(history(id))).join(''):''}
@@ -450,10 +450,10 @@
        ${face(c.who,'noteFace')}<p>${c.who}　${c.body}</p>
        ${c.thread?btn('thread:'+c.thread,threads[c.thread].title,'fork','bare'):''}
        ${before.map(event).join('')}
-       ${h.origin?btn('decision:'+h.origin,'接上回 · '+item(h.origin).title,'turn','bare'):h.match?`<p class="grey">当时${standing(h.match.key,h.match.score)}。往后情形变了，这一回仍算数。</p>`:''}
+       ${h.origin?btn('decision:'+h.origin,'接上回 · '+item(h.origin).title,'turn','bare'):h.match?`<p class="grey">开牌时的情形是${standing(h.match.key,h.match.score)}。后来即便有变化，也不会重发这张牌。</p>`:''}
        <div class="slip"><b>${sideName(h.side)} · ${chosen.label}</b><p>${chosen.note}</p>${chosenEffects(h)}</div>
-       <p class="tiny">落笔前　${Object.entries(h.before).map(([k,n])=>standing(k,n)).join('　')}</p>
-       ${j?`<p class="tiny">${j.name}也动用了${stats[j.key]}。${j.helped?j.reply:''}</p>`:''}
+       <p class="tiny beforeChoice">落笔前 <span>${Object.entries(h.before).map(([k,n])=>`<span>${standing(k,n)}</span>`).join(' ')}</span></p>
+       ${j?`<p class="tiny">差事「${j.name}」另扣${stats[j.key]}。${j.helped?j.reply:''}</p>`:''}
        ${after.map(event).join('')}${Object.keys(h.adjust).length?`<p class="tiny">收工及调剂　${costs(h.adjust)}</p>`:''}
        ${cause.length?cap('后来又提起','log')+cause.map(trace).join(''):''}
        <div class="entry-foot">${cite(c)}${btn('again:'+id,'回这里重选','turn','bare')}</div>
@@ -501,7 +501,11 @@
   }
   function reports(){
     const list=[...(s?.summary||[])].reverse();
-    return (list.map(r=>`<section class="caseFile">${account(r,true)}<p>${acts[r.act-1].end}</p>${btn('rewind:'+r.act,'回到这一幕','turn','bare')}</section>`).join('')||'<p class="slip">到每幕收尾时，这里会留下交班的记录。</p>')+`<footer>${btn('diary','逐张回看','log')}${btn('threads','查支线','fork')}</footer>`;
+    return (list.map(r=>{
+      const last=r.act===acts.length&&s.phase==='end';
+      const closing=last?`<h4>${lastTitle(s.ending)}</h4><p>${lastStory(s.ending)}</p>`:`<p>${acts[r.act-1].end}</p>`;
+      return `<section class="caseFile">${account(r,true)}${closing}${btn('rewind:'+r.act,'回到这一幕','turn','bare')}</section>`;
+    }).join('')||'<p class="slip">到每幕收尾时，这里会留下交班的记录。</p>')+`<footer>${btn('diary','逐张回看','log')}${btn('threads','查支线','fork')}</footer>`;
   }
   function slots(){
     const status=S.persisted()?'自动保存每次批复。还可另存到手动书签。':'浏览器阻止了本地存储，当前记录仅在本页有效。请导出文件。';
@@ -557,24 +561,24 @@
       ${face(c.who,'noteFace')}<p class="grey">${cnAct(s.act)}　·　${c.special?badge(c):chapterTitle(place(c.id))}　·　${c.special?'同人推演':c.aside?'同人插话':c.cond==='*'?'主线':c.thread?'同人支线':s.origin?'前事回音':s.match?'信任与余量':'沿途见闻'}</p>
       ${c.thread?btn('thread:'+c.thread,'支线 · '+threads[c.thread].title,'fork'):''}
       ${s.origin?btn('decision:'+s.origin,'接上回 · '+item(s.origin).title,'turn','bare'):''}
-      ${s.match?`<p>开牌时${standing(s.match.key,s.match.score)}，这次送来这一面。</p>`:''}
+      ${s.match?`<p>开牌时${standing(s.match.key,s.match.score)}，所以你遇到的是这一面。</p>`:''}
       ${words.map(singleWord).join('')}
       <footer>${btn('picture:'+c.id,'看大图','full')}${btn('album','图录','view')}${cite(c)}</footer>`;
   }
 
   function help(){
     return `<div class="guides">
-      ${cap('一回只挑一件事','book')}
-      <p>在插图或正文上往左或往右划，松手落定。也能点选项或按 ← →。按住按钮看得失，移到空处再松手就能取消。点四项图标看本幕目标，菜单里能比较两案。</p>
-      ${cap('太少怕断，太多也要出事','inbox')}
-      <p>人手、物资、戒备、士气，<b>哪一项用尽或满溢，当场收卷。</b>看图标下的短线，太短、太长都会变成橙色。按住一案，箭头向上是添，向下是减，双箭头动得多。</p>
-      ${cap('走回原书的路','compass')}
-      <p>每幕过关都得让两家点头，四项图标都不显橙色，手里也别欠着事。头一回过关在船队穿过镜面之前。若有人来告急，可以花力气处置，也能先应付过去，关口再算账。同一件事不会反复找上门。</p>
-      <p>没救回来，就顺着岔史走下去。走完那段岔路，才知道各人落个什么下场。从新版起局，各幕余量始终不进险境，关口都不用补救，才走到原书那一句。中途救过场的，另有一个收尾。全卷里的别传岔口，按住看清哪边会收场。</p>
+      ${cap('每张牌，选一边','book')}
+      <p>左右滑动卡牌，或点选项。用键盘可以按 ← 或 →。想先看得失，按住选项。移开再松手，就能取消。点上方图标查本幕目标，菜单里也能比较两案。</p>
+      ${cap('太少和太多都会输','inbox')}
+      <p><b>人手、物资、戒备、士气，任何一项用尽或满溢，这局就结束了。</b>图标下的短线一变橙，就该留心。按住选项，↑ 表示增加，↓ 表示减少。双箭头表示变化较大。</p>
+      ${cap('怎样走到原书结尾','compass')}
+      <p>第一道关口就在船队穿过镜面之前。穿越众和船员都得「肯出力」，上方各项也不能亮橙色。往后每幕要说服的人都会换。遇上险情可以当场解决，也可以暂且搁下，等过关时再付代价。</p>
+      <p>新开一局，每幕都避开险境、直接过关，才会读到原书里的最后一项议程。中途补救过，另有一篇收尾。若是没能补救，就顺着岔史往下走。遇见「别传岔口」，按住选项能看出哪边会提前收场。</p>
       ${cap('各方交情','trust')}
-      <p>答应一家，会让另一家等空。肯搭手的人能分担差事，肯出力的人还能来救急。求援要用人情，别把过关的交情也花了。每幕能请一家帮一次，另有一次当值本领，点菜单使用。</p>
+      <p>替谁办事，谁会记着。另一家要你办的事落了空，也可能跟你生分。每幕能求援一次，另有一次当值本领，都在菜单里。求援会消耗信任，过关前记得再看看两家的态度。</p>
       ${cap('想重走一段','turn')}
-      <p>点卡下的回音，能查上回、重选。精简模式保留主线和所有险情、岔史，终局条件相同。存档和结局簿留在本浏览器，换地方前请导出。Esc 菜单，M 静音，J 纪事，B 卷目，S 存档。</p>
+      <p>点卡牌下方的回话，可以重看或重选。精简模式保留主线、险情和岔史，过关条件相同。存档和结局簿保存在本浏览器。换设备之前，请导出存档。Esc 菜单，M 静音，J 纪事，B 卷目，S 存档。</p>
       </div><footer>${btn('about','题记和出处','compass') }${btn('back','晓得了','check','redBtn')}</footer>`;
   }
   function about(){
@@ -582,7 +586,7 @@
     return `<div class="beginHead">${art('gate','琼州海峡')}<span>临高启明 · 执政者</span></div>
       <p>据吹牛者等创作的《临高启明》改编的非官方同人游戏。小说及相关权利归原权利人。请勿商用。</p>
       <p>新编第一卷自《启航》“准备出发”起，经“最后的插曲”“前夜”，接《新世界》全卷，止于“建立新体系”。书名、章名、次序可从卷目核对。</p>
-      <p>主线大事从书。批复、插话、支线和岔史均为同人推演，不作原文。章目采用读者维护的临高启明公开图书馆。部分原章有异名或前后出入，按各节能确认的场面处理。</p>
+      <p>主线依照读者维护的临高启明公开图书馆编排。对话和抉择经过改写，插话、支线和岔史是同人创作。比如北炜确实没让熊卜佑穿锁子甲。至于后来谁在船上试穿，书里可没说。</p>
       <p>席亚洲落水见《新世界》“${chapterTitle(place('B006a'))}”，采访和补拍是同人插话。“送督工上飞艇”借用读者的玩笑，只在图纸与梦里。小像据人物职务设计，部分小像也参考了公开活动照和署名头像。</p>
       <div class="inviteRow">${community()}<span>聊剧情、报错、一起做新牌</span></div>
       <p class="grey">套色版画与生成辅助插画，题字取自马善政毛笔楷书（SIL OFL）。原创配乐与声音设计。旧版存档仍归旧版。</p>
@@ -827,7 +831,7 @@
     const job=p.job;
     const danger=consequence(p);
     trial.classList.add('active');
-    trial.innerHTML=`<span>${danger.length?'<b class="warn">'+danger+'</b> ':''}${pref.hint?(costs(p.trust)||'各方信任不变'):option(c,side).label}${job?'<i>'+job.name+'，动用'+cg(job.key)+(job.helped?'，有人分担':'')+'</i>':''}</span>`;
+    trial.innerHTML=`<span>${danger.length?'<b class="warn">'+danger+'</b> ':''}${pref.hint?(costs(p.trust)||'各方信任不变'):option(c,side).label}${job?'<i>'+job.name+'，另扣'+cg(job.key)+(job.helped?'，有人分担':'')+'</i>':''}</span>`;
   }
   function flip(side){
     if(!now()||busy||home||performance.now()<lock)return;

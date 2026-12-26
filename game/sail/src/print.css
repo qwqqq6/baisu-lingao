@@ -663,7 +663,7 @@ dialog{margin:auto}
 }
 
 
-/* 关口和另一路。卡面保持同一纸幅，临界才显示实数。 */
+/* 关口和另一路。余量临界时用颜色和描边提示。 */
 .sr{top:0;left:0}
 .coverNote:empty{display:none}
 .coverNote:not(:empty){width:fit-content;max-width:100%;padding:3px 12px;background:#f7dea5ee;text-shadow:none;border-top:1px solid #603f3033;border-bottom:1px solid #603f3033}
@@ -779,4 +779,30 @@ body[data-page=lost]{background-image:radial-gradient(ellipse 70% 90% at 40% 30%
  .reserveDetail{grid-template-columns:auto 47px 1fr;gap:9px}
  .groupLink{gap:8px;padding-inline:2px}
  .payRow .amount{max-width:32%}
+}
+
+/* 短屏给上回的答话留出地方，正文和字号设置照旧，长文仍可纵向滚动。 */
+@media(max-width:380px) and (max-height:620px){
+ .desk{padding:max(9px,env(safe-area-inset-top)) 0 max(6px,env(safe-area-inset-bottom))}
+ .reserves{margin-bottom:11px}
+ .plate{aspect-ratio:3}
+ .card .inkBlock{padding:10px 11px}
+ .card .titleLine{margin-bottom:7px}
+ .text{line-height:1.52}
+ .choice,.choice.rhs{min-height:55px;padding-block:6px}
+ .trial,.trial:not(.active){padding-top:13px;font-size:14px;line-height:1.52;min-height:0}
+}
+@media(max-width:360px){
+ .report .eyebrow,.p-ending .eyebrow{letter-spacing:0;font-size:14px}
+}
+
+/* 回看的余量按整项换行，免得把“士气”拆成两个字。 */
+.beforeChoice{display:flex;align-items:baseline;gap:1em;white-space:nowrap}
+.beforeChoice>span{display:flex;flex-wrap:wrap;gap:.12em 1em;min-width:0}
+@media(max-width:520px){
+ .beforeChoice>span{display:grid;grid-template-columns:repeat(2,max-content)}
+}
+@media(max-width:350px){
+ .beforeChoice{display:block}
+ .beforeChoice>span{margin-top:.2em}
 }
